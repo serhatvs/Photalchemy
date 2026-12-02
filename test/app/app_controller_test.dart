@@ -5,6 +5,7 @@ import 'package:photalchemy/core/storage/firestore_gateway.dart';
 import 'package:photalchemy/features/auth/domain/auth_repository.dart';
 import 'package:photalchemy/features/auth/domain/profile_repository.dart';
 import 'package:photalchemy/features/battle/domain/enemy_policy.dart';
+import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
 import 'package:photalchemy/features/cards/domain/game_card.dart';
 import 'package:photalchemy/features/exploration/domain/rarity_policy.dart';
@@ -46,7 +47,7 @@ void main() {
     });
 
     test(
-        'persists cards and cell capture counts on sign-in and clears on sign-out',
+        'persists cards on sign-in with zero location data in Firestore and clears on sign-out',
         () async {
       final auth = MockAuthRepository();
       final gateway = RuleEnforcingInMemoryFirestoreGateway();
@@ -69,16 +70,26 @@ void main() {
       await controller.signInWithGoogle();
       expect(controller.isAuthenticated, isTrue);
 
+      await controller.toggleLocationOptOut(false);
       await controller.captureAndTransmute();
+      expect(controller.currentCellCaptures, 1);
+
       final saved = await cardsRepo.getCards(userId: controller.userId!);
       expect(saved, hasLength(1));
       expect(saved.first.id, 'card-2');
 
-      final profile = await profileRepo.getProfile(userId: controller.userId!);
-      expect(profile?.cellCaptureCounts.values.first, 1);
+      // Verify raw Firestore profile document contains ZERO location/cell fields
+      final rawProfileDoc = await gateway.getDocument(
+        path: 'users/${controller.userId}',
+        authenticatedUid: controller.userId,
+      );
+      expect(rawProfileDoc, isNotNull);
+      expect(rawProfileDoc!.containsKey('cellCaptureCounts'), isFalse);
+      expect(rawProfileDoc.containsKey('location'), isFalse);
 
       await controller.signOut();
       expect(controller.isAuthenticated, isFalse);
+      expect(controller.currentCellCaptures, 0);
       expect(controller.collection, hasLength(1));
       expect(controller.collection.first.id, 'starter-ember');
 
@@ -133,7 +144,8 @@ void main() {
       expect(controller.lastTurnSummary, isNull);
     });
 
-    test('blocks capture when camera permission denied and handles FCM denial',
+    test(
+        'blocks camera capture when camera permission denied, allows gallery pick without camera/location, and handles FCM denial',
         () async {
       final notifications = MockFcmNotificationService(simulateDenial: true);
       final controller = AppController(notificationService: notifications);
@@ -143,10 +155,16 @@ void main() {
       await controller.captureAndTransmute();
       expect(controller.collection, hasLength(1));
 
+      // Gallery pick still works when camera is denied and skips location
+      await controller.pickFromGalleryAndTransmute();
+      expect(controller.collection, hasLength(2));
+      expect(controller.lastPhotoSource, PhotoSourceType.gallery);
+      expect(controller.lastRarityEvaluation?.locationModifier, 0.0);
+
       controller.grantCameraPermission();
       controller.setLocationPermission(LocationPermission.optedOut);
       await controller.captureAndTransmute();
-      expect(controller.collection, hasLength(2));
+      expect(controller.collection, hasLength(3));
 
       await controller.signInWithGoogle();
       await controller.toggleNotifications(true);
@@ -187,7 +205,7 @@ void main() {
     });
 
     test(
-        'avoids card ID collisions whenguest captures before sign-in and replaces guest cards on sign-in',
+        'avoids card ID collisions when guest captures before sign-in and replaces guest cards on sign-in',
         () async {
       final auth = MockAuthRepository();
       final gateway = RuleEnforcingInMemoryFirestoreGateway();
@@ -207,20 +225,16 @@ void main() {
       );
       addTearDown(controller1.dispose);
 
-      // First session: sign in and mint card-2 into Firestore
       await controller1.signInWithGoogle();
       await controller1.captureAndTransmute();
       expect(controller1.collection.map((c) => c.id), contains('card-2'));
       await controller1.signOut();
 
-      // Second session: capture as guest first (creates local card-3), then sign in
       await controller1.captureAndTransmute();
       await controller1.signInWithGoogle();
 
-      // Guest card is replaced by persisted Firestore collection + starterCard
       expect(controller1.collection.every((c) => c.ownerId != 'guest'), isTrue);
 
-      // Next capture while signed in must not collide with existing card-2 in Firestore
       await controller1.captureAndTransmute();
       final persisted = await cardsRepo.getCards(userId: controller1.userId!);
       expect(persisted, hasLength(2));

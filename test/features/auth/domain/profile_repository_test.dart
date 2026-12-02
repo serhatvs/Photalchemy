@@ -3,44 +3,35 @@ import 'package:photalchemy/core/storage/firestore_gateway.dart';
 import 'package:photalchemy/features/auth/domain/profile_repository.dart';
 
 void main() {
-  group('UserProfile serialization and validation', () {
-    test('round-trips JSON with coarse cell counts and notification consent',
-        () {
+  group('UserProfile serialization and KVKK data minimization', () {
+    test('round-trips JSON with zero location or cell fields', () {
       final profile = UserProfile(
         id: 'user_123',
         email: 'alchemist@photalchemy.io',
         displayName: 'Alchemist',
         isAnonymous: false,
         notificationsEnabled: true,
-        cellCaptureCounts: {'38.72:35.48': 2},
       );
 
       final json = profile.toJson();
-      final decoded = UserProfile.fromJson(json);
+      expect(json.containsKey('cellCaptureCounts'), isFalse);
+      expect(json.containsKey('location'), isFalse);
 
+      final decoded = UserProfile.fromJson(json);
       expect(decoded.id, 'user_123');
       expect(decoded.email, 'alchemist@photalchemy.io');
       expect(decoded.notificationsEnabled, isTrue);
-      expect(decoded.cellCaptureCounts['38.72:35.48'], 2);
     });
 
-    test('rejects empty id or negative cell counts', () {
+    test('rejects empty id', () {
       expect(
         () => UserProfile(id: '  ', isAnonymous: false),
-        throwsArgumentError,
-      );
-      expect(
-        () => UserProfile(
-          id: 'user_1',
-          isAnonymous: false,
-          cellCaptureCounts: {'38.72:35.48': -1},
-        ),
         throwsArgumentError,
       );
     });
   });
 
-  group('FirestoreProfileRepository and Security Rules', () {
+  group('FirestoreProfileRepository and KVKK Security Rules', () {
     late RuleEnforcingInMemoryFirestoreGateway gateway;
     String? currentUid;
     late FirestoreProfileRepository repository;
@@ -54,7 +45,7 @@ void main() {
       );
     });
 
-    test('authenticated owner can create, read, increment cells and delete',
+    test('authenticated owner can create, read, update consent, and delete',
         () async {
       final profile = UserProfile(
         id: 'user_alice',
@@ -65,15 +56,49 @@ void main() {
       await repository.saveProfile(userId: 'user_alice', profile: profile);
       final loaded = await repository.getProfile(userId: 'user_alice');
       expect(loaded?.email, 'alice@photalchemy.io');
+      expect(loaded?.notificationsEnabled, isFalse);
 
-      final updated = await repository.incrementCellCapture(
+      await repository.saveProfile(
         userId: 'user_alice',
-        cellKey: '38.72:35.48',
+        profile: profile.copyWith(notificationsEnabled: true),
       );
-      expect(updated.cellCaptureCounts['38.72:35.48'], 1);
+      final updated = await repository.getProfile(userId: 'user_alice');
+      expect(updated?.notificationsEnabled, isTrue);
 
       await repository.deleteProfile(userId: 'user_alice');
       expect(await repository.getProfile(userId: 'user_alice'), isNull);
+    });
+
+    test(
+        'firestore.rules actively rejects location or cellCaptureCounts fields',
+        () async {
+      expect(
+        () => gateway.setDocument(
+          path: 'users/user_alice',
+          data: {
+            'id': 'user_alice',
+            'isAnonymous': false,
+            'notificationsEnabled': false,
+            'cellCaptureCounts': {'38.72:35.48': 1},
+          },
+          authenticatedUid: 'user_alice',
+        ),
+        throwsA(isA<FirestoreSecurityException>()),
+      );
+
+      expect(
+        () => gateway.setDocument(
+          path: 'users/user_alice',
+          data: {
+            'id': 'user_alice',
+            'isAnonymous': false,
+            'notificationsEnabled': false,
+            'location': '38.72:35.48',
+          },
+          authenticatedUid: 'user_alice',
+        ),
+        throwsA(isA<FirestoreSecurityException>()),
+      );
     });
 
     test('rejects unauthenticated profile reads and writes', () async {
@@ -92,13 +117,11 @@ void main() {
     });
 
     test('rejects cross-user profile reads, writes, and deletes', () async {
-      // Alice saves her profile
       await repository.saveProfile(
         userId: 'user_alice',
         profile: UserProfile(id: 'user_alice', isAnonymous: false),
       );
 
-      // Bob signs in and attempts to read/modify/delete Alice's profile
       currentUid = 'user_bob';
       expect(
         () => repository.getProfile(userId: 'user_alice'),

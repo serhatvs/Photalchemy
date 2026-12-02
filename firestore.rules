@@ -46,14 +46,14 @@ service cloud.firestore {
       return data.keys().hasAll([
           'id',
           'isAnonymous',
-          'notificationsEnabled',
-          'cellCaptureCounts'
+          'notificationsEnabled'
         ])
         && data.id is string
         && data.id == userId
         && data.isAnonymous is bool
         && data.notificationsEnabled is bool
-        && data.cellCaptureCounts is map;
+        && !('cellCaptureCounts' in data)
+        && !('location' in data);
     }
 
     function isValidBattleOutcome(outcome) {

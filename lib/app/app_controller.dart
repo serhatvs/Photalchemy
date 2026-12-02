@@ -7,16 +7,18 @@ import 'package:photalchemy/features/auth/domain/battle_history_repository.dart'
 import 'package:photalchemy/features/auth/domain/profile_repository.dart';
 import 'package:photalchemy/features/battle/domain/battle_engine.dart';
 import 'package:photalchemy/features/battle/domain/enemy_policy.dart';
+import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
 import 'package:photalchemy/features/cards/domain/card_generator.dart';
 import 'package:photalchemy/features/cards/domain/card_repository.dart';
 import 'package:photalchemy/features/cards/domain/color_feature_extractor.dart';
 import 'package:photalchemy/features/cards/domain/game_card.dart';
+import 'package:photalchemy/features/cards/domain/rarity_score_service.dart';
 import 'package:photalchemy/features/exploration/domain/location_service.dart';
 import 'package:photalchemy/features/exploration/domain/rarity_policy.dart';
 
 /// Application-wide state controller decoupling Photalchemy UI screens from
-/// domain engines, repository persistence, and notification services.
+/// domain engines, repository persistence, ONNX inference, and notifications.
 class AppController extends ChangeNotifier {
   AppController({
     AuthRepository? authRepository,
@@ -25,13 +27,19 @@ class AppController extends ChangeNotifier {
     BattleHistoryRepository? battleHistoryRepository,
     NotificationService? notificationService,
     LocationService? locationService,
+    PhotoCaptureService? photoCaptureService,
+    RarityScoreService rarityScoreService =
+        const ColorBaselineRarityScoreService(),
     CardGenerator cardGenerator = const CardGenerator(),
     ColorFeatureExtractor colorExtractor = const ColorFeatureExtractor(),
     RarityPolicy rarityPolicy = const RarityPolicy(),
     BattleEngine battleEngine = const BattleEngine(),
     EnemyPolicy? enemyPolicy,
     CoarseLocation? demoLocation,
-  })  : _cardGenerator = cardGenerator,
+  })  : _photoCaptureService =
+            photoCaptureService ?? SimulatedPhotoCaptureService(),
+        _rarityScoreService = rarityScoreService,
+        _cardGenerator = cardGenerator,
         _colorExtractor = colorExtractor,
         _rarityPolicy = rarityPolicy,
         _battleEngine = battleEngine,
@@ -98,6 +106,8 @@ class AppController extends ChangeNotifier {
   late final BattleHistoryRepository _battleHistoryRepository;
   late final NotificationService _notificationService;
   late final EnemyPolicy _enemyPolicy;
+  final PhotoCaptureService _photoCaptureService;
+  final RarityScoreService _rarityScoreService;
   final CardGenerator _cardGenerator;
   final ColorFeatureExtractor _colorExtractor;
   final RarityPolicy _rarityPolicy;
@@ -110,7 +120,10 @@ class AppController extends ChangeNotifier {
 
   int _selectedIndex = 0;
   bool _hasCameraPermission = true;
+
+  /// Strictly local in-app cell counters (KVKK: never persisted to Firestore).
   Map<String, int> _localCellCaptureCounts = {};
+
   bool _isAuthenticated = false;
   bool _isAuthBusy = false;
   String? _userId;
@@ -121,9 +134,11 @@ class AppController extends ChangeNotifier {
   String? _collectionErrorMessage;
   final List<GameCard> _collection = [starterCard];
   final List<BattleHistoryRecord> _battleHistory = [];
-  int _captureSceneIndex = 0;
   int _mintCounter = 1;
   int _battleCounter = 0;
+
+  RarityEvaluation? _lastRarityEvaluation;
+  PhotoSourceType? _lastPhotoSource;
 
   String? _authErrorMessage;
 
@@ -175,10 +190,10 @@ class AppController extends ChangeNotifier {
       id: 'enemy-hex',
       cardType: CardType.stun,
       strength: 2,
-      effectDescription: 'Stun opponent for 1 turn',
+      effectDescription: 'Stun player for 1 turn',
     ),
     LegalEnemyAction(
-      id: 'enemy-mirror',
+      id: 'enemy-aegis',
       cardType: CardType.reflect,
       strength: 3,
       effectDescription: 'Reflect incoming attack',
@@ -203,6 +218,10 @@ class AppController extends ChangeNotifier {
   bool get isCurrentCellDepleted =>
       _locationService.permission == LocationPermission.granted &&
       currentCellCaptures >= _rarityPolicy.repeatDecayThreshold;
+
+  RarityEvaluation? get lastRarityEvaluation => _lastRarityEvaluation;
+  PhotoSourceType? get lastPhotoSource => _lastPhotoSource;
+
   bool get isAuthenticated => _isAuthenticated;
   bool get isAuthBusy => _isAuthBusy;
   String? get authErrorMessage => _authErrorMessage;
@@ -259,35 +278,49 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Generates deterministic sample RGB pixel frames representing diverse
-  /// lighting/color scenes so the real [ColorFeatureExtractor] runs in P1 demo mode.
-  Uint8List _nextSampleRgbFrame() {
-    final scene = _captureSceneIndex % 4;
-    _captureSceneIndex += 1;
-    switch (scene) {
-      case 0:
-        // Bright sunlit scene -> attack
-        return Uint8List.fromList([245, 220, 140, 250, 210, 130]);
-      case 1:
-        // Calm neutral indoor scene -> defense
-        return Uint8List.fromList([110, 120, 130, 115, 125, 135]);
-      case 2:
-        // Vivid saturated neon scene -> stun
-        return Uint8List.fromList([10, 200, 30, 15, 195, 25]);
-      default:
-        // High-contrast shadow/highlight scene -> reflect
-        return Uint8List.fromList([0, 0, 0, 255, 255, 255]);
-    }
-  }
-
+  /// Captures a live camera photo, extracts color archetype + YOLO `0..100`
+  /// visual score, and applies local-only location modifiers if explicitly opted in.
   Future<void> captureAndTransmute() async {
     if (!_hasCameraPermission) {
       _emitMessage('Camera permission is required before capturing.');
       return;
     }
 
-    final frameBytes = _nextSampleRgbFrame();
-    final features = _colorExtractor.extractFromBytes(frameBytes);
+    try {
+      final frame = await _photoCaptureService.captureFromCamera();
+      if (frame == null) return;
+      await _transmuteSanitizedFrame(frame);
+    } on FormatException catch (e) {
+      _emitMessage('Invalid camera image: ${e.message}');
+    } catch (e) {
+      _emitMessage('Camera capture failed: $e');
+    }
+  }
+
+  /// Picks a single photo from the gallery, strips EXIF in RAM, and computes
+  /// rarity strictly from the pure YOLO `0..100` visual score without querying
+  /// location or modifying local exploration cell counters.
+  Future<void> pickFromGalleryAndTransmute() async {
+    try {
+      final frame = await _photoCaptureService.pickFromGallery();
+      if (frame == null) return;
+      await _transmuteSanitizedFrame(frame);
+    } on FormatException catch (e) {
+      _emitMessage('Invalid gallery image: ${e.message}');
+    } catch (e) {
+      _emitMessage('Gallery selection failed: $e');
+    }
+  }
+
+  Future<void> _transmuteSanitizedFrame(CapturedPhotoFrame frame) async {
+    final features = _colorExtractor.extractFromBytes(frame.rgbBytes);
+    final scoreResult = await _rarityScoreService.scoreRgbFrame(
+      rgbBytes: frame.rgbBytes,
+      width: frame.width,
+      height: frame.height,
+      precomputedFeatures: features,
+    );
+
     final existingIds = _collection.map((c) => c.id).toSet();
     do {
       _mintCounter += 1;
@@ -295,64 +328,56 @@ class AppController extends ChangeNotifier {
     final cardId = 'card-$_mintCounter';
     final ownerId = _isAuthenticated ? (_userId ?? 'player') : 'guest';
 
-    final snapshot = await _locationService.getCurrentSnapshot();
-    Map<String, int> cellCounts =
-        Map<String, int>.from(_localCellCaptureCounts);
-    if (_isAuthenticated && _userId != null) {
-      try {
-        final profile = await _profileRepository.getProfile(userId: _userId!);
-        if (profile != null) {
-          cellCounts = Map<String, int>.from(profile.cellCaptureCounts);
-          _localCellCaptureCounts = Map<String, int>.from(cellCounts);
-        }
-      } on ProfileRepositoryException catch (e) {
-        _emitMessage('Profile sync warning: ${e.message}');
-      }
+    // Gallery selection bypasses location completely (no GPS query, no bonus, no cell count).
+    LocationSnapshot? snapshot;
+    if (!frame.isFromGallery) {
+      snapshot = await _locationService.getCurrentSnapshot();
     }
 
-    final rarity = _rarityPolicy.determineRarity(
-      features: features,
-      permission: snapshot.permission,
-      location: snapshot.location,
-      cellCaptureCounts: cellCounts,
+    final evaluation = _rarityPolicy.evaluateScore(
+      visualScore: scoreResult.visualScore,
+      permission: snapshot?.permission ?? LocationPermission.denied,
+      location: snapshot?.location,
+      cellCaptureCounts: _localCellCaptureCounts,
+      isFromGallery: frame.isFromGallery,
     );
 
     final card = _cardGenerator.generate(
       id: cardId,
       ownerId: ownerId,
       features: features,
-      rarity: rarity,
+      rarity: evaluation.rarity,
+      generationVersionOverride: scoreResult.modelVersion,
     );
 
-    if (snapshot.isLocationActive && snapshot.location != null) {
+    if (!frame.isFromGallery &&
+        snapshot != null &&
+        snapshot.isLocationActive &&
+        snapshot.location != null) {
       final cellKey = snapshot.location!.cellKey;
-      _localCellCaptureCounts[cellKey] = (cellCounts[cellKey] ?? 0) + 1;
+      _localCellCaptureCounts[cellKey] =
+          (_localCellCaptureCounts[cellKey] ?? 0) + 1;
     }
 
+    // KVKK: Only card game stats are saved to Firestore — NEVER location or photos.
     if (_isAuthenticated && _userId != null) {
       try {
         await _cardRepository.saveCard(userId: _userId!, card: card);
-        if (snapshot.isLocationActive && snapshot.location != null) {
-          final updatedProfile = await _profileRepository.incrementCellCapture(
-            userId: _userId!,
-            cellKey: snapshot.location!.cellKey,
-          );
-          _localCellCaptureCounts =
-              Map<String, int>.from(updatedProfile.cellCaptureCounts);
-        }
       } on CardRepositoryException catch (e) {
         _emitMessage('Failed to save card: ${e.message}');
         return;
-      } on ProfileRepositoryException catch (e) {
-        _emitMessage('Card saved, but location sync failed: ${e.message}');
       }
     }
 
+    _lastRarityEvaluation = evaluation;
+    _lastPhotoSource = frame.source;
     _collection.insert(0, card);
     _collectionErrorMessage = null;
     notifyListeners();
+
+    final sourceTag = frame.isFromGallery ? 'Gallery' : 'Camera';
     _emitMessage(
-      'Synthesized ${card.type.name.toUpperCase()} card ($cardId)!',
+      'Synthesized ${card.type.name.toUpperCase()} [${card.rarity.name.toUpperCase()}] card ($cardId) via $sourceTag (Score ${evaluation.finalScore.toStringAsFixed(1)})!',
     );
 
     if (_notificationsEnabled) {
@@ -362,7 +387,7 @@ class AppController extends ChangeNotifier {
           body:
               'You synthesized an EPIC ${card.type.name.toUpperCase()} card ($cardId)!',
         );
-      } else if (isCurrentCellDepleted) {
+      } else if (!frame.isFromGallery && isCurrentCellDepleted) {
         await _triggerOptInNotification(
           title: 'Sector Resonance Depleted',
           body:
@@ -511,9 +536,6 @@ class AppController extends ChangeNotifier {
       _userId = user.id;
       _userEmail = user.email;
       _notificationsEnabled = existingProfile?.notificationsEnabled ?? false;
-      _localCellCaptureCounts = Map<String, int>.from(
-        existingProfile?.cellCaptureCounts ?? const {},
-      );
 
       if (_notificationsEnabled) {
         try {
@@ -548,6 +570,8 @@ class AppController extends ChangeNotifier {
     _userEmail = null;
     _notificationsEnabled = false;
     _localCellCaptureCounts = {};
+    _lastRarityEvaluation = null;
+    _lastPhotoSource = null;
     _collectionErrorMessage = null;
     _collection
       ..clear()
