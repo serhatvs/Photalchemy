@@ -9,6 +9,6 @@ Read:
 - [Synthetic battle-decision manifest schema](dataset_manifest_schema.csv)
 - [Model card template](MODEL_CARD_TEMPLATE.md)
 
-The model needs reproducible simulated battles, independent baselines, grouped validation, win-rate metrics with uncertainty, a model card and honest failure analysis. No battle dataset, trained weights, learned policy or measured win rate exists yet.
+The model needs reproducible simulated battles, independent baselines, grouped validation, win-rate metrics with uncertainty, a model card and honest failure analysis. `BattleEngine`, `SyntheticMatchDatasetGenerator`, and deterministic baselines (`RandomEnemyPolicy`, `HeuristicEnemyPolicy`) are implemented on `main`; full P2 simulation dataset generation, trained policy weights, grouped 5-fold validation, and measured held-out win rates are tracked in Issue #25.
 
 Do not commit private player data, photo datasets, credentials or large generated datasets.

@@ -1,6 +1,6 @@
 # Track A — Own-trained competitive card-game opponent
 
-**Owner:** Serhat Yavuz · **Status:** P1 plan; no trained model or match dataset yet. This replaces the earlier photo-scene classification proposal in accordance with the gameplay requirement.
+**Owner:** Serhat Yavuz · **Status:** P1 contracts, deterministic `BattleEngine`, `SyntheticMatchDatasetGenerator`, and baseline policies merged on `main`; P2 dataset generation, model training, and evaluation tracked in Issue #25. This replaces the earlier photo-scene classification proposal in accordance with the gameplay requirement.
 
 ## Goal
 
@@ -53,7 +53,7 @@ Do not claim any win rate, statistical significance or performance improvement b
 
 ## Risks / decisions
 
-- No deterministic battle engine exists yet: **cannot train a truthful policy or measure wins** until Kadir implements agreed rules and legal actions.
+- Deterministic `BattleEngine` and legal-action contracts exist on `main` (`lib/features/battle/domain/`); if combat mechanics change during P2/P3, regenerate and version simulation datasets rather than mixing incompatible rule versions.
 - If mechanics change mid-training, retrain and version matches; never train from invalid or hidden-state labels.
 - Supervised rollouts may learn a weak teacher; verify improvement against independent opponents and human tests where possible.
 - Choose client-side model vs secure backend based on latency/offline needs; keep paid-model keys off mobile clients.

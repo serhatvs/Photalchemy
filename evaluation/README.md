@@ -2,7 +2,7 @@
 
 **Owner:** Kadir Zongur (collaborates with Serhat on tools and safeguards).
 
-This folder will contain the **at least 20 predefined evaluation scenarios/queries** required by COMP205, plus a reproducible evaluation runner and results. None exist yet.
+The initial 20 predefined scenarios (`PredefinedScenarios.all20`) and deterministic `EvaluationRunner` scaffold are implemented in [`lib/features/battle/domain/battle_scenario.dart`](../lib/features/battle/domain/battle_scenario.dart). Connecting a live tool-calling LLM enemy agent and recording full P2 evaluation results in this workspace remain P2 deliverables; no live LLM evaluation metrics exist yet.
 
 Each scenario should specify sanitized battle state, available legal actions/tools, expected action or invariant, and what constitutes success/failure. Cover normal tactics, invalid arguments, empty options, timeouts, tool errors, prompt injection and inconsistent model responses.
 
