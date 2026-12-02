@@ -1,6 +1,6 @@
-# Photo-to-card and enemy-policy contracts — Issue #5
+# Photo-to-Card and Enemy-Policy Contracts
 
-**Status:** P1 prototype. The user-defined AI goal is to **play cards strategically against the player and try to win**. The trained model is NOT a photo-scene classifier.
+**Status:** Implemented on `main` (P1 foundation complete; P2 camera decoding and AI policy integration in progress). The AI goal is to **play cards strategically against the player and try to win**. The trained model is NOT a photo-scene classifier.
 
 ## Two separate flows
 
@@ -41,6 +41,6 @@ Battle state + enemy hand + public player information
 4. Confirm training data strategy: generated self-play/simulated battles on the *real* rules, preventing leakage by whole matches and seeds.
 5. Decide runtime for trained policy and for LLM tools; provide deterministic fallback for unavailable model/API.
 
-## Current limitations
+## Current status and P2 scope
 
-These files implement color statistics, card metadata and **AI observation/tool boundary contracts only**. They do not implement image decoding, a battle engine, opponent strategy, trained weights or an integrated playable turn. Unit tests validate boundaries; no win rate can be claimed.
+`ColorFeatureExtractor`, `CardGenerator`, `GameCard`, `BattleEngine`, `EnemyObservation`, `EnemyPolicy`, `validateEnemyAction`, and deterministic baseline/fallback policies (`RandomEnemyPolicy`, `HeuristicEnemyPolicy`, `SafeFallbackEnemyPolicy`) are implemented and unit-tested on `main`. Live camera hardware frame decoding, trained Track A policy weights (#25), and live Track B LLM tool-calling execution remain P2 deliverables; no learned-model win rate is claimed yet.

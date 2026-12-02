@@ -1,6 +1,6 @@
 # Engineering Quality Standards — Photalchemy
 
-> **Status:** Proposed team standards. Requirements become measurable once the first Flutter application and test suite exist; do not report unimplemented checks as passed.
+> **Status:** Active engineering quality standards enforced via GitHub Actions CI (`verify`) and pull-request review gates on `main`. Do not report unimplemented checks or unmeasured benchmarks as passed.
 
 **Quality coordination:** Serhat, with Ali (UI), Şükrü (backend/security) and Kadir (gameplay/agent) owning quality in their respective modules. Everyone is accountable for their code.
 

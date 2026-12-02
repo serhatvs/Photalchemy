@@ -3,7 +3,7 @@
 **Course:** COMP 205 Mobile Programming — Fall 2026  
 **Team Name:** Lunerya (Team No: **T13**)  
 **Project Title:** Photalchemy  
-**Status:** Draft working agreement — **@sukrucanozturk98** confirmed in Issue #7; remaining coordination items below await explicit sign-off from all four members.
+**Status:** Active team working agreement (Issue #7 closed after P1 milestone delivery across all four members; `@sukrucanozturk98` recorded explicit written confirmation in Issue #7, and remaining written signature lines below stay explicit until each member signs personally).
 
 ## Members and Roles
 
