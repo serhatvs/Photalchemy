@@ -17,7 +17,7 @@ Prompt to AI:
 ## Accepted suggestion and resulting change
 Implemented `LocationService`, `LocationSnapshot`, `ExplorationCellPreset`, and `SimulatedLocationService` in `lib/features/exploration/domain/location_service.dart`, and wired them into `AppController` and `ExplorePage`:
 - **On-Demand Snapshot Only:** Location is sampled strictly on user-initiated capture (`captureAndTransmute()`), never polled in the background.
-- **Boundary Quantization & Privacy Opt-Out:** `LocationSnapshot` strips coordinates (`location: null`) whenever `permission` is `denied` or `optedOut`. When `granted`, only ~1.1 km `CoarseLocation` keys (e.g., `38.72:35.48`) are exposed and incremented in `/users/{userId}.cellCaptureCounts`.
+- **Strict KVKK Opt-In & Zero-Cloud Location:** `LocationService` defaults to `LocationPermission.denied` (off until explicit user opt-in). Even when granted, ~1.1 km `CoarseLocation` keys are kept **strictly in local in-app memory** (`_localCellCaptureCounts`) and are actively forbidden in `/users/{userId}` by `firestore.rules` (`!('cellCaptureCounts' in data)`).
 - **Multi-Cell Exploration & Anti-Farming Feedback:** `ExplorePage` displays the active coarse cell, remaining exploration bonus captures before anti-farming decay (`repeatDecayThreshold = 4`), an instant `Location On / Opted Out` privacy toggle, and sector chips (`Campus Plaza`, `Citadel Ruins`, `Volcanic Foothills`, `Sunken Marsh`) for deterministic emulator/CI evaluation.
 
 ## Rejected AI suggestion

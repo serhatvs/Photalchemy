@@ -2,8 +2,9 @@ import 'package:photalchemy/core/storage/firestore_gateway.dart';
 
 /// User profile metadata persisted in `/users/{userId}`.
 ///
-/// Follows PRIVACY.md data minimization: stores only coarse cell visit counts
-/// and notification consent, never raw photos or precise GPS trails.
+/// Strictly enforces KVKK / PRIVACY.md data minimization: stores only minimal
+/// account identity and notification consent, never location cells, GPS
+/// coordinates, or photos.
 class UserProfile {
   UserProfile({
     required this.id,
@@ -11,16 +12,9 @@ class UserProfile {
     this.displayName,
     required this.isAnonymous,
     this.notificationsEnabled = false,
-    Map<String, int>? cellCaptureCounts,
-  }) : cellCaptureCounts = Map.unmodifiable(cellCaptureCounts ?? const {}) {
+  }) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', 'User profile id must be nonempty');
-    }
-    for (final entry in this.cellCaptureCounts.entries) {
-      if (entry.key.trim().isEmpty || entry.value < 0) {
-        throw ArgumentError(
-            'Cell capture counts must have valid keys and >= 0');
-      }
     }
   }
 
@@ -30,23 +24,11 @@ class UserProfile {
     final displayName = json['displayName'];
     final isAnonymous = json['isAnonymous'];
     final notificationsEnabled = json['notificationsEnabled'];
-    final rawCounts = json['cellCaptureCounts'];
 
     if (id is! String ||
         isAnonymous is! bool ||
-        notificationsEnabled is! bool ||
-        rawCounts is! Map) {
+        notificationsEnabled is! bool) {
       throw const FormatException('Invalid or missing UserProfile fields');
-    }
-
-    final counts = <String, int>{};
-    for (final entry in rawCounts.entries) {
-      final key = entry.key;
-      final value = entry.value;
-      if (key is! String || value is! int) {
-        throw const FormatException('Invalid cellCaptureCounts map entry');
-      }
-      counts[key] = value;
     }
 
     return UserProfile(
@@ -55,7 +37,6 @@ class UserProfile {
       displayName: displayName as String?,
       isAnonymous: isAnonymous,
       notificationsEnabled: notificationsEnabled,
-      cellCaptureCounts: counts,
     );
   }
 
@@ -64,14 +45,12 @@ class UserProfile {
   final String? displayName;
   final bool isAnonymous;
   final bool notificationsEnabled;
-  final Map<String, int> cellCaptureCounts;
 
   UserProfile copyWith({
     String? email,
     String? displayName,
     bool? isAnonymous,
     bool? notificationsEnabled,
-    Map<String, int>? cellCaptureCounts,
   }) {
     return UserProfile(
       id: id,
@@ -79,7 +58,6 @@ class UserProfile {
       displayName: displayName ?? this.displayName,
       isAnonymous: isAnonymous ?? this.isAnonymous,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
-      cellCaptureCounts: cellCaptureCounts ?? this.cellCaptureCounts,
     );
   }
 
@@ -89,7 +67,6 @@ class UserProfile {
         if (displayName != null) 'displayName': displayName,
         'isAnonymous': isAnonymous,
         'notificationsEnabled': notificationsEnabled,
-        'cellCaptureCounts': Map<String, int>.from(cellCaptureCounts),
       };
 }
 
@@ -113,16 +90,11 @@ abstract class ProfileRepository {
     required UserProfile profile,
   });
 
-  Future<UserProfile> incrementCellCapture({
-    required String userId,
-    required String cellKey,
-  });
-
   Future<void> deleteProfile({required String userId});
 }
 
 /// Firestore-backed profile repository enforcing authenticated user access
-/// and `firestore.rules` schema invariants.
+/// and `firestore.rules` schema invariants (zero location data in Firestore).
 class FirestoreProfileRepository implements ProfileRepository {
   FirestoreProfileRepository({
     required this.gateway,
@@ -165,23 +137,6 @@ class FirestoreProfileRepository implements ProfileRepository {
     } on FirestoreSecurityException catch (e) {
       throw ProfileRepositoryException(e.message, cause: e);
     }
-  }
-
-  @override
-  Future<UserProfile> incrementCellCapture({
-    required String userId,
-    required String cellKey,
-  }) async {
-    final existing = await getProfile(userId: userId) ??
-        UserProfile(
-          id: userId,
-          isAnonymous: false,
-        );
-    final updatedCounts = Map<String, int>.from(existing.cellCaptureCounts);
-    updatedCounts[cellKey] = (updatedCounts[cellKey] ?? 0) + 1;
-    final updated = existing.copyWith(cellCaptureCounts: updatedCounts);
-    await saveProfile(userId: userId, profile: updated);
-    return updated;
   }
 
   @override

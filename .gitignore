@@ -113,6 +113,14 @@ coverage/
 # Local Canvas submission exports
 submissions/
 
+# Local ML datasets, checkpoints, and training artifacts
+/dataset/
+/yolo_dataset/
+/runs/
+*.pt
+/rarity_model.onnx
+/training_summary.json
+
 # Symbols
 app.*.symbols
 

@@ -12,7 +12,7 @@ void main() {
       await tester.pumpWidget(const PhotalchemyApp());
       await tester.pumpAndSettle();
 
-      // 1. Explore tab: capture and transmute a card
+      // 1. Explore tab: capture and transmute a card (starts in KVKK Opt-In Off mode)
       expect(find.text('Capture & Transmute'), findsOneWidget);
       await tester.tap(find.text('Capture & Transmute'));
       await tester.pump();
@@ -20,7 +20,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsOneWidget);
 
-      // Allow SnackBar to dismiss before switching tabs
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
@@ -66,7 +65,7 @@ void main() {
   );
 
   testWidgets(
-    'P2 end-to-end journey: multi-cell exploration, privacy opt-out, battle persistence, and FCM events',
+    'P2 end-to-end journey: KVKK opt-in local location, gallery pick, battle persistence, and FCM events',
     (tester) async {
       await tester.pumpWidget(const PhotalchemyApp());
       await tester.pumpAndSettle();
@@ -85,8 +84,25 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
 
-      // 2. Explore tab: travel to Citadel Ruins and reach 4/4 cell decay
+      // 2. Explore tab: verify KVKK Opt-In starts OFF by default
       await tester.tap(find.byIcon(Icons.explore_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('explore_cell_label'))).data,
+        'Privacy Fallback Mode (No GPS)',
+      );
+
+      // 3. Pick from Gallery -> bypasses location completely
+      await tester.tap(find.byKey(const Key('pick_gallery_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold)))
+          .clearSnackBars();
+      await tester.pumpAndSettle();
+
+      // 4. Explicitly Opt In to local location, travel to Citadel Ruins, and reach 4/4 decay
+      await tester.tap(find.byKey(const Key('location_opt_out_chip')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Campus Plaza'), findsWidgets);
 
@@ -103,7 +119,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
         if (i == 3) {
-          // Dismiss the synthesis SnackBar to surface the queued FCM event alert
           ScaffoldMessenger.of(tester.element(find.byType(Scaffold)))
               .removeCurrentSnackBar();
           await tester.pumpAndSettle();
@@ -121,30 +136,7 @@ void main() {
         contains('Cell depleted (4/4)'),
       );
 
-      // 3. Toggle privacy opt-out, capture in fallback mode, and re-enable
-      await tester.tap(find.byKey(const Key('location_opt_out_chip')));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(find.byKey(const Key('explore_cell_label'))).data,
-        'Privacy Fallback Mode (No GPS)',
-      );
-
-      await tester.tap(find.text('Capture & Transmute'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pumpAndSettle();
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold)))
-          .clearSnackBars();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('location_opt_out_chip')));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(find.byKey(const Key('explore_cell_label'))).data,
-        contains('Citadel Ruins'),
-      );
-
-      // 4. Battle tab: complete an encounter so BattleHistoryRecord persists
+      // 5. Battle tab: complete an encounter so BattleHistoryRecord persists
       await tester.tap(find.byIcon(Icons.shield_outlined));
       await tester.pumpAndSettle();
 
@@ -160,7 +152,7 @@ void main() {
           .clearSnackBars();
       await tester.pumpAndSettle();
 
-      // 5. Account tab: verify battle history persists across sign-out/sign-in
+      // 6. Account tab: verify battle history persists across sign-out/sign-in
       await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
       expect(

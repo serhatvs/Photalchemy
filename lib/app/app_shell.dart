@@ -83,6 +83,7 @@ class _AppShellState extends State<AppShell> {
                   hasPermission: _controller.hasCameraPermission,
                   onRequestPermission: _controller.grantCameraPermission,
                   onCapture: _controller.captureAndTransmute,
+                  onPickGallery: _controller.pickFromGalleryAndTransmute,
                   locationPermission: _controller.locationPermission,
                   currentCellName: _controller.currentCellName,
                   currentCellKey: _controller.currentLocation?.cellKey,
@@ -91,6 +92,8 @@ class _AppShellState extends State<AppShell> {
                   availableCells: _controller.availableCells,
                   onSelectCell: _controller.selectExplorationCell,
                   onToggleLocationOptOut: _controller.toggleLocationOptOut,
+                  lastRarityEvaluation: _controller.lastRarityEvaluation,
+                  lastPhotoSource: _controller.lastPhotoSource,
                 ),
                 CollectionPage(
                   cards: _controller.collection,

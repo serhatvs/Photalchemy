@@ -189,16 +189,17 @@ class RuleEnforcingInMemoryFirestoreGateway implements FirestoreGateway {
   }
 
   bool _isValidProfilePayload(String userId, Map<String, dynamic> data) {
+    if (data.containsKey('cellCaptureCounts') || data.containsKey('location')) {
+      return false;
+    }
     final id = data['id'];
     final isAnonymous = data['isAnonymous'];
     final notificationsEnabled = data['notificationsEnabled'];
-    final cellCaptureCounts = data['cellCaptureCounts'];
 
     return id is String &&
         id == userId &&
         isAnonymous is bool &&
-        notificationsEnabled is bool &&
-        cellCaptureCounts is Map;
+        notificationsEnabled is bool;
   }
 
   bool _isValidCardPayload(

@@ -3,10 +3,11 @@ import 'color_feature_extractor.dart';
 import 'game_card.dart';
 import 'photo_analysis.dart';
 
-/// Transparent, deterministic photo-to-card prototype.
+/// Deterministic card archetype and bounded strength generator.
 ///
-/// The thresholds are provisional gameplay values, NOT an ML classifier.
-/// Own-trained Track A will learn ENEMY GAMEPLAY POLICY, not photo categories.
+/// Card archetype (`attack`, `defense`, `stun`, `reflect`) is determined strictly
+/// from color features, while [rarity] comes from the YOLO mathematical score +
+/// local location policy pipeline.
 class CardGenerator {
   const CardGenerator({this.version = 'color-v0'});
 
@@ -17,8 +18,8 @@ class CardGenerator {
     required String ownerId,
     required PhotoFeatures features,
     required CardRarity rarity,
+    String? generationVersionOverride,
   }) {
-    // Priority resolves overlap deterministically; exact balance remains TBD.
     final CardType type;
     if (features.contrast >= 0.6) {
       type = CardType.reflect;
@@ -42,7 +43,7 @@ class CardGenerator {
       type: type,
       rarity: rarity,
       stats: CardStats(strength: strength),
-      generationVersion: version,
+      generationVersion: generationVersionOverride ?? version,
     );
   }
 
@@ -54,6 +55,7 @@ class CardGenerator {
     required CardRarity rarity,
     int bytesPerPixel = 3,
     ColorFeatureExtractor extractor = const ColorFeatureExtractor(),
+    String? generationVersionOverride,
   }) {
     final features = extractor.extractFromBytes(
       bytes,
@@ -64,6 +66,7 @@ class CardGenerator {
       ownerId: ownerId,
       features: features,
       rarity: rarity,
+      generationVersionOverride: generationVersionOverride,
     );
   }
 }

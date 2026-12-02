@@ -1,8 +1,10 @@
-# Track A — Own-trained battle policy
+# Track A — Own-Trained Models (On-Device YOLO Rarity Scorer & Competitive Battle Policy)
 
-**Owner:** Serhat Yavuz, collaborating with Kadir on rules, legal actions, and battle simulation.
+**Owner:** Serhat Yavuz, collaborating with Kadir on battle rules/simulation and Ali/Şükrü on mobile card transmutation.
 
-Train and evaluate a model that **uses the available card types strategically, chooses legal actions and tries to defeat the player**. Track A is no longer a photo-scene classifier. Color-to-card generation is deterministic and belongs to the normal game domain.
+Track A comprises two own-trained components:
+1. **On-Device Visual Card Rarity Scorer (`yolo11n-cls` → `assets/models/rarity_model.onnx`):** Fine-tuned image classifier outputting a continuous `0..100` visual rarity score (`RarityScoreMath`), composed with local-only exploration modifiers (`RarityPolicy`), while card archetype (`attack/defense/stun/reflect`) remains deterministic (`CardGenerator`).
+2. **Competitive Battle Action-Scoring Policy (Issue #25):** Strategic enemy policy trained on simulated `BattleEngine` trajectories to select legal actions and defeat the player.
 
 Read:
 - [Competitive opponent training/evaluation plan](TRACK_A_PLAN.md)

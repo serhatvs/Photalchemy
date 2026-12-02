@@ -260,7 +260,9 @@ void main() {
       expect(captured, isTrue);
       await tester.pump();
       expect(
-          find.text('Analyzing colors & transmuting card...'), findsOneWidget);
+        find.text('Running on-device YOLO rarity & color transmutation...'),
+        findsOneWidget,
+      );
       await tester.pump(const Duration(milliseconds: 700));
     });
   });
