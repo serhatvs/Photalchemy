@@ -4,7 +4,7 @@
 
 Photalchemy is a **location-based, turn-based card game for mobile** where the places you visit and the photos you take shape your deck. The game combines real-world exploration, photo-based card generation, and strategic dungeon battles.
 
-> **Project status (Team Lunerya — No. T13):** **P1 Skeleton & Live Firebase Auth/Firestore verified on `main`.** The navigable Flutter app (`Explore`, `Cards`, `Battle`, `Account`), `AppController` (`ChangeNotifier`) state management, live `FirebaseAuthRepository` (`firebase_auth`) and `CloudFirestoreGateway` (`cloud_firestore`) with deployed default-deny `firestore.rules` (plus credential-free in-memory fallback for CI), deterministic color-to-card pipeline, turn-based `BattleEngine`, FCM notification opt-in scaffolding, 93 unit/widget tests, 1 end-to-end integration test, CI workflow, and 3 P1 ADRs are merged on `main`. Camera hardware decoding, Track A model training, and Track B live LLM tool-calling are scheduled for P2/P3.
+> **Project status (Team Lunerya — No. T13):** **P1 Skeleton & Live Firebase Auth/Firestore verified on `main`.** The navigable Flutter app (`Explore`, `Cards`, `Battle`, `Account`), `AppController` (`ChangeNotifier`) state management, live `FirebaseAuthRepository` (`firebase_auth`) and `CloudFirestoreGateway` (`cloud_firestore`) with deployed default-deny `firestore.rules` (plus credential-free in-memory fallback for CI), deterministic color-to-card pipeline, turn-based `BattleEngine`, FCM notification opt-in scaffolding, 93 unit/widget tests, 1 end-to-end integration test, CI workflow, and 3 P1 ADRs are merged on `main`. Track A grouped YOLO rarity-classifier evaluation is complete; Track B live LLM tool-calling remains in progress.
 
 ## The Story
 
@@ -41,7 +41,7 @@ Further card attributes, effects, and balancing rules are subject to prototyping
 
 ### Dungeon Battles
 
-Combat is designed around **turn-based card choices**, with enemies that respond to the player's strategy. **The enemy's objective is to understand the available cards, make strategic decisions, and defeat the player**. Two AI approaches are planned: a trained gameplay policy (Track A) and a tool-calling language-model agent (Track B). Neither may alter battle rules or use hidden player information.
+Combat is designed around **turn-based card choices**, with enemies that respond to the player's strategy. The planned tool-calling language-model agent (Track B) may propose legal actions but cannot alter battle rules or use hidden player information. Track A is the separate on-device YOLO rarity classifier.
 
 ## Why Photalchemy?
 
@@ -57,12 +57,12 @@ Photalchemy is being developed as a four-person term project for **COMP205 Mobil
 | --- | --- |
 | Mobile application | Flutter and Dart |
 | Backend | Firebase Authentication, Cloud Firestore and Firebase Cloud Messaging (FCM) |
-| Track A — own-trained ML/DL | Train a battle action-scoring policy on simulated games; evaluate win rate against random/heuristic opponents using grouped validation, confidence intervals and a model card |
+| Track A — own-trained ML/DL | Fine-tune an on-device YOLO image classifier for four rarity labels; evaluate with grouped five-fold validation, at least five seeds, simple baselines, bootstrap confidence intervals and a model card |
 | Track B — Generative AI | Develop a tool-calling dungeon enemy agent and evaluate at least **20** predefined scenarios/queries |
 | Engineering quality | Automated tests, GitHub Actions continuous integration and code reviews |
 | Deliverables | Signed release APK, README, `TEAM.md`, `AGENTS.md` and AI Decision Records (ADRs) |
 
-**Important:** The AI features in this table are proposed implementations of the required tracks, **not completed features**. The color-based card generator is a deterministic gameplay mechanic, not Track A. A fixed-rule enemy is not an own-trained model; Track B requires an actual generative tool-calling agent.
+**Important:** Track A's fine-tuned YOLO classifier is integrated on-device and has a grouped evaluation; its pseudo-labels are derived from image colorfulness, so the scores measure agreement with that rule rather than independently verified rarity. Track B still requires an actual generative tool-calling agent.
 
 The syllabus requires **both AI tracks in depth for a four-person team**. P1, P2 and P3 each require **three ADRs**, documenting an AI prompt, the resulting code change and at least one rejected suggestion with justification. Everyone must understand and be able to explain their own contributions at the individual oral defense.
 
@@ -81,7 +81,7 @@ Dates follow the COMP205 Fall 2026 syllabus. Tasks are planned, not yet complete
 
 ### P2 — AI Implementation Progress (25 December 2026)
 
-- [ ] Train and evaluate the competitive battle policy (Track A), using held-out match win rate, baselines, grouped validation and model card (Serhat).
+- [x] Train and evaluate the YOLO rarity classifier (Track A) with grouped validation, five seeds, baselines, group-bootstrap confidence intervals and a model card; see [`ml/rarity-evaluation/20261222-043201/`](ml/rarity-evaluation/20261222-043201/) (Serhat).
 - [ ] Implement the tool-calling enemy agent, its guarded battle tools and a 20+ case evaluation set (Kadir).
 - [ ] Integrate camera capture, card inventory and battle UI with live game state (Ali).
 - [ ] Connect persisted cards, user data and location-aware rarity to backend services (Şükrü).
@@ -138,7 +138,7 @@ The four team members each own a primary area, while reviewing and supporting ot
 
 | Member | Role | Primary responsibilities |
 | --- | --- | --- |
-| [Serhat Yavuz](https://github.com/serhatvs) | **AI/ML & Architecture Lead** | Track A own-trained competitive battle policy, simulation dataset, evaluation and model card; color-to-card logic; architecture and interfaces; AI Decision Records and quality coordination |
+| [Serhat Yavuz](https://github.com/serhatvs) | **AI/ML & Architecture Lead** | Track A YOLO rarity classifier, dataset/evaluation and model card; color-to-card logic; architecture and interfaces; AI Decision Records and quality coordination |
 | [Ali Çavdar](https://github.com/cavdara549-create) | **Flutter & UI/UX Lead** | Navigation, visual design, camera capture, card collection, battle screens and animations; widget tests and release interface |
 | [Şükrü Öztürk](https://github.com/sukrucanozturk98) | **Backend & Cloud Lead** | Firebase Auth, Firestore, security rules, notifications, player profiles and card persistence; location-based rarity, backend tests and CI support |
 | [Kadir Zongur](https://github.com/kadirzongur64-byte) | **Gameplay & GenAI Lead** | Turn-based battle engine, card effects, dungeon encounters, enemy tool-calling agent (Track B), its 20+ evaluation scenarios and gameplay tests |
@@ -148,7 +148,7 @@ The four team members each own a primary area, while reviewing and supporting ot
 | Subsystem | Primary owner | Supporting member |
 | --- | --- | --- |
 | Photo color statistics and card generation | Serhat | Ali |
-| Trained battle-policy AI (Track A) | Serhat | Kadir |
+| Trained YOLO rarity classifier (Track A) | Serhat | Ali |
 | Card generation and attributes | Serhat | Kadir |
 | Flutter UI, camera and navigation | Ali | Serhat |
 | Battle screens and animations | Ali | Kadir |

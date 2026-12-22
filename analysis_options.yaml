@@ -5,6 +5,9 @@ analyzer:
     - build/**
     - android/**
     - web/**
+    - dataset/**
+    - yolo_dataset/**
+    - runs/**
 
 linter:
   rules:

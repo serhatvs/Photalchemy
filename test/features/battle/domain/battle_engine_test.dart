@@ -149,6 +149,35 @@ void main() {
     expect(turn3.enemy.isStunned, isFalse);
   });
 
+  test('a stunned target cannot have stun refreshed before it expires', () {
+    final state = createState(playerHp: 10, enemyHp: 10);
+    final enemyStun = action('enemy-shock', CardType.stun, 3);
+    final playerAttack = action('player-hit', CardType.attack, 2);
+
+    final turn2 = engine.resolveTurn(
+      state: state,
+      playerAction: playerAttack,
+      enemyAction: enemyStun,
+    );
+    expect(turn2.player.isStunned, isTrue);
+
+    final turn3 = engine.resolveTurn(
+      state: turn2,
+      playerAction: playerAttack,
+      enemyAction: enemyStun,
+    );
+    expect(turn3.history.last.playerAction, isNull);
+    expect(turn3.player.isStunned, isFalse);
+
+    final turn4 = engine.resolveTurn(
+      state: turn3,
+      playerAction: playerAttack,
+      enemyAction: enemyStun,
+    );
+    expect(turn4.history.last.playerAction, playerAttack);
+    expect(turn4.enemy.hp, 6);
+  });
+
   test('simulateMatch completes deterministically with two policies', () async {
     final deckA = [
       action('a-strike', CardType.attack, 3),

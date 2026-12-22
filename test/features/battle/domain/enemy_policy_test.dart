@@ -278,4 +278,52 @@ void main() {
     expect(await timeoutFallback.chooseAction(obs), 'safe-def');
     expect(timeoutFallback.fallbackActivations, 1);
   });
+
+  test(
+      'HeuristicEnemyPolicy does not spam reflect against shielded players and allows player attacks to deal damage',
+      () async {
+    final enemyDeck = [
+      LegalEnemyAction(
+        id: 'enemy-strike',
+        cardType: CardType.attack,
+        strength: 3,
+        effectDescription: 'Atk',
+      ),
+      LegalEnemyAction(
+        id: 'enemy-barrier',
+        cardType: CardType.defense,
+        strength: 3,
+        effectDescription: 'Def',
+      ),
+      LegalEnemyAction(
+        id: 'enemy-hex',
+        cardType: CardType.stun,
+        strength: 2,
+        effectDescription: 'Stun',
+      ),
+      LegalEnemyAction(
+        id: 'enemy-aegis',
+        cardType: CardType.reflect,
+        strength: 2,
+        effectDescription: 'Reflect',
+      ),
+    ];
+
+    const policy = HeuristicEnemyPolicy();
+    for (var turn = 1; turn <= 3; turn++) {
+      final obs = EnemyObservation(
+        enemyHp: 10,
+        playerHp: 10,
+        enemyShield: 0,
+        playerShield: 6,
+        turnNumber: turn,
+        playerStunned: false,
+        enemyStunned: false,
+        lastObservedPlayerCard: CardType.defense,
+        legalActions: enemyDeck,
+      );
+      final choice = await policy.chooseAction(obs);
+      expect(choice, isNot('enemy-aegis'));
+    }
+  });
 }

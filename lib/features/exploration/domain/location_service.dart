@@ -55,11 +55,11 @@ abstract class LocationService {
 }
 
 /// Deterministic, emulator-friendly [LocationService] allowing players and
-/// evaluators to travel between distinct coarse ~1.1km cells, test anti-farming
-/// decay, and verify privacy opt-out fallbacks without physical GPS movement.
+/// evaluators to travel between distinct coarse ~1.1km cells in local memory,
+/// test anti-farming decay, and verify KVKK opt-in defaults without cloud storage.
 class SimulatedLocationService implements LocationService {
   SimulatedLocationService({
-    LocationPermission initialPermission = LocationPermission.granted,
+    LocationPermission initialPermission = LocationPermission.denied,
     CoarseLocation? initialLocation,
   }) : _permission = initialPermission {
     if (initialLocation != null) {

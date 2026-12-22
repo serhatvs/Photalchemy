@@ -38,7 +38,7 @@ All Firestore paths are **default-deny**. Only two user-scoped paths are permitt
 
 | Path | Purpose | Enforced Schema Invariants |
 | --- | --- | --- |
-| `/users/{userId}` | [`UserProfile`](../lib/features/auth/domain/profile_repository.dart) | `id == userId`, `isAnonymous is bool`, `notificationsEnabled is bool`, `cellCaptureCounts is map` (coarse `~1.1 km` grid counts only; no raw GPS coordinates). |
+| `/users/{userId}` | [`UserProfile`](../lib/features/auth/domain/profile_repository.dart) | `id == userId`, `isAnonymous is bool`, `notificationsEnabled is bool`, **and `!('cellCaptureCounts' in data) && !('location' in data)` (KVKK compliance: zero location/cell data is ever persisted in Cloud Firestore; cell counters stay strictly local in-app)**. |
 | `/users/{userId}/cards/{cardId}` | [`GameCard`](../lib/features/cards/domain/game_card.dart) | `id == cardId`, `ownerId == userId`, `type in ['attack','defense','stun','reflect']`, `rarity in ['common','uncommon','rare','epic']`, `stats.strength` integer in `1..10`, `generationVersion is string`; **cards are immutable once minted (`allow update: if false`)** to prevent post-mint rarity or strength escalation. |
 | `/users/{userId}/battles/{battleId}` | [`BattleHistoryRecord`](../lib/features/auth/domain/battle_history_repository.dart) | `id == battleId`, `userId == userId`, `outcome in ['victory','defeat','draw']`, `turnsPlayed` integer in `1..51`, `playerFinalHp` and `enemyFinalHp` integers in `0..10`; **battle records are immutable (`allow update: if false`)**. |
 

@@ -28,7 +28,7 @@ Battle state + enemy hand + public player information
 
 ## Division of work
 
-- **Serhat:** cards/colors/domain validation, own-trained battle-policy Track A and evaluation.
+- **Serhat:** cards/colors/domain validation, own-trained YOLO rarity-classification Track A and evaluation.
 - **Kadir:** deterministic battle engine, card effect semantics, legal move generation, Track B LLM agent and ≥20 scenarios.
 - **Ali:** capture/permission UI, photo decoding, collection and combat UI.
 - **Şükrü:** authenticated card persistence and safe location-based rarity. A mobile client must not be trusted to grant itself rarity, cards or ownership.

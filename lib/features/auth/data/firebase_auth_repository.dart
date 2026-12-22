@@ -29,7 +29,7 @@ class FirebaseAuthRepository implements AuthRepository {
     );
   }
 
-  static void _validateCredentials(String email, String password) {
+  static void _validateEmail(String email) {
     final trimmed = email.trim();
     final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
     if (trimmed.isEmpty || !emailRegex.hasMatch(trimmed)) {
@@ -38,6 +38,10 @@ class FirebaseAuthRepository implements AuthRepository {
         message: 'Please enter a valid email address (e.g. name@domain.com).',
       );
     }
+  }
+
+  static void _validateCredentials(String email, String password) {
+    _validateEmail(email);
     if (password.isEmpty) {
       throw fb_auth.FirebaseAuthException(
         code: 'missing-password',
@@ -122,6 +126,46 @@ class FirebaseAuthRepository implements AuthRepository {
       throw StateError('Firebase Auth returned a null anonymous user.');
     }
     return _mapFirebaseUser(user);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    _validateEmail(email);
+    await _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  @override
+  Future<AuthUser> updateDisplayName(String displayName) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw StateError('No signed-in user to update.');
+    }
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Display name cannot be empty.');
+    }
+    await user.updateDisplayName(trimmed);
+    return _mapFirebaseUser(_firebaseAuth.currentUser ?? user);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw StateError('No signed-in user to delete.');
+    }
+    try {
+      await user.delete();
+    } on fb_auth.FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        throw fb_auth.FirebaseAuthException(
+          code: e.code,
+          message:
+              'For security, please sign out and sign in again before deleting your account.',
+        );
+      }
+      rethrow;
+    }
   }
 
   @override

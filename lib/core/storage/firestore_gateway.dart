@@ -52,6 +52,13 @@ class RuleEnforcingInMemoryFirestoreGateway implements FirestoreGateway {
   static const _validCardTypes = {'attack', 'defense', 'stun', 'reflect'};
   static const _validRarities = {'common', 'uncommon', 'rare', 'epic'};
   static const _validBattleOutcomes = {'victory', 'defeat', 'draw'};
+  static const _validProfileFields = {
+    'id',
+    'email',
+    'displayName',
+    'isAnonymous',
+    'notificationsEnabled',
+  };
 
   void _checkNetwork() {
     if (simulateOffline) {
@@ -189,16 +196,21 @@ class RuleEnforcingInMemoryFirestoreGateway implements FirestoreGateway {
   }
 
   bool _isValidProfilePayload(String userId, Map<String, dynamic> data) {
+    if (!data.keys.every(_validProfileFields.contains)) {
+      return false;
+    }
     final id = data['id'];
+    final email = data['email'];
+    final displayName = data['displayName'];
     final isAnonymous = data['isAnonymous'];
     final notificationsEnabled = data['notificationsEnabled'];
-    final cellCaptureCounts = data['cellCaptureCounts'];
 
     return id is String &&
         id == userId &&
+        (!data.containsKey('email') || email is String) &&
+        (!data.containsKey('displayName') || displayName is String) &&
         isAnonymous is bool &&
-        notificationsEnabled is bool &&
-        cellCaptureCounts is Map;
+        notificationsEnabled is bool;
   }
 
   bool _isValidCardPayload(
@@ -247,10 +259,10 @@ class RuleEnforcingInMemoryFirestoreGateway implements FirestoreGateway {
     if (turnsPlayed is! int || turnsPlayed < 1 || turnsPlayed > 51) {
       return false;
     }
-    if (playerFinalHp is! int || playerFinalHp < 0 || playerFinalHp > 10) {
+    if (playerFinalHp is! int || playerFinalHp < 0) {
       return false;
     }
-    if (enemyFinalHp is! int || enemyFinalHp < 0 || enemyFinalHp > 10) {
+    if (enemyFinalHp is! int || enemyFinalHp < 0) {
       return false;
     }
     return true;

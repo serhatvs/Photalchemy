@@ -91,6 +91,10 @@ class BattleState {
     required this.player,
     required this.enemy,
     this.lastPlayerCardType,
+    this.hasLivingPlayerTeam,
+    this.hasLivingEnemyTeam,
+    this.playerTeamRemainingHp,
+    this.enemyTeamRemainingHp,
     List<TurnResult>? history,
   }) : history = List.unmodifiable(history ?? const []);
 
@@ -98,22 +102,56 @@ class BattleState {
   final BattleCombatant player;
   final BattleCombatant enemy;
   final CardType? lastPlayerCardType;
+  final bool? hasLivingPlayerTeam;
+  final bool? hasLivingEnemyTeam;
+  final int? playerTeamRemainingHp;
+  final int? enemyTeamRemainingHp;
   final List<TurnResult> history;
 
+  bool get isPlayerDefeated =>
+      hasLivingPlayerTeam == null ? player.isDefeated : !hasLivingPlayerTeam!;
+
+  bool get isEnemyDefeated =>
+      hasLivingEnemyTeam == null ? enemy.isDefeated : !hasLivingEnemyTeam!;
+
   bool get isGameOver =>
-      player.isDefeated || enemy.isDefeated || turnNumber > maxAllowedTurns;
+      isPlayerDefeated || isEnemyDefeated || turnNumber > maxAllowedTurns;
 
   static const int maxAllowedTurns = 50;
 
   CombatantSide? get winner {
     if (!isGameOver) return null;
-    if (player.isDefeated && enemy.isDefeated) return CombatantSide.draw;
-    if (player.isDefeated) return CombatantSide.enemy;
-    if (enemy.isDefeated) return CombatantSide.player;
-    // Tie-break turn limit reached: highest remaining HP wins
-    if (player.hp > enemy.hp) return CombatantSide.player;
-    if (enemy.hp > player.hp) return CombatantSide.enemy;
+    if (isPlayerDefeated && isEnemyDefeated) return CombatantSide.draw;
+    if (isPlayerDefeated) return CombatantSide.enemy;
+    if (isEnemyDefeated) return CombatantSide.player;
+    // Tie-break turn limit reached: highest remaining team HP wins
+    final playerHp = playerTeamRemainingHp ?? player.hp;
+    final enemyHp = enemyTeamRemainingHp ?? enemy.hp;
+    if (playerHp > enemyHp) return CombatantSide.player;
+    if (enemyHp > playerHp) return CombatantSide.enemy;
     return CombatantSide.draw;
+  }
+
+  BattleState copyWith({
+    BattleCombatant? player,
+    BattleCombatant? enemy,
+    bool? hasLivingPlayerTeam,
+    bool? hasLivingEnemyTeam,
+    int? playerTeamRemainingHp,
+    int? enemyTeamRemainingHp,
+  }) {
+    return BattleState(
+      turnNumber: turnNumber,
+      player: player ?? this.player,
+      enemy: enemy ?? this.enemy,
+      lastPlayerCardType: lastPlayerCardType,
+      hasLivingPlayerTeam: hasLivingPlayerTeam ?? this.hasLivingPlayerTeam,
+      hasLivingEnemyTeam: hasLivingEnemyTeam ?? this.hasLivingEnemyTeam,
+      playerTeamRemainingHp:
+          playerTeamRemainingHp ?? this.playerTeamRemainingHp,
+      enemyTeamRemainingHp: enemyTeamRemainingHp ?? this.enemyTeamRemainingHp,
+      history: history,
+    );
   }
 
   /// Exports an immutable snapshot that an enemy AI policy may observe legally.
@@ -212,12 +250,14 @@ class BattleEngine {
     final finalDamageToEnemy = rawDamageToEnemy - enemyShieldAbsorbed;
     enemyHp = math.max(0, enemyHp - finalDamageToEnemy);
 
-    // 5. Determine Stun for NEXT turn
-    // Stun only applies if the stunner was not stunned, and the target is not already defeated
-    final nextEnemyStunned =
-        effectivePlayerAction?.cardType == CardType.stun && enemyHp > 0;
-    final nextPlayerStunned =
-        effectiveEnemyAction?.cardType == CardType.stun && playerHp > 0;
+    // 5. Determine Stun for NEXT turn. A target already stunned this turn
+    // cannot have the effect refreshed before it expires.
+    final nextEnemyStunned = effectivePlayerAction?.cardType == CardType.stun &&
+        enemyHp > 0 &&
+        !state.enemy.isStunned;
+    final nextPlayerStunned = effectiveEnemyAction?.cardType == CardType.stun &&
+        playerHp > 0 &&
+        !state.player.isStunned;
 
     // 6. Record turn history and summary
     final summary = 'Turn ${state.turnNumber}: '
@@ -250,6 +290,10 @@ class BattleEngine {
         isStunned: nextEnemyStunned,
       ),
       lastPlayerCardType: effectivePlayerAction?.cardType,
+      hasLivingPlayerTeam: state.hasLivingPlayerTeam,
+      hasLivingEnemyTeam: state.hasLivingEnemyTeam,
+      playerTeamRemainingHp: state.playerTeamRemainingHp,
+      enemyTeamRemainingHp: state.enemyTeamRemainingHp,
       history: [...state.history, turnResult],
     );
   }

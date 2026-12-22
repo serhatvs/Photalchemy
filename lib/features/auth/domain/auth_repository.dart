@@ -56,6 +56,18 @@ abstract class AuthRepository {
 
   Future<AuthUser> signInAnonymously();
 
+  Future<void> sendPasswordResetEmail({required String email}) async {}
+
+  Future<AuthUser> updateDisplayName(String displayName) async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('No signed-in user to update.');
+    }
+    return user;
+  }
+
+  Future<void> deleteAccount() => signOut();
+
   Future<void> signOut();
 }
 
@@ -133,6 +145,41 @@ class MockAuthRepository implements AuthRepository {
     _currentUser = user;
     _controller.add(user);
     return user;
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !trimmed.contains('@') || !trimmed.contains('.')) {
+      throw ArgumentError('Please enter a valid email address.');
+    }
+  }
+
+  @override
+  Future<AuthUser> updateDisplayName(String displayName) async {
+    final current = _currentUser;
+    if (current == null) {
+      throw StateError('No signed-in user to update.');
+    }
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Display name cannot be empty.');
+    }
+    final updated = AuthUser(
+      id: current.id,
+      email: current.email,
+      displayName: trimmed,
+      isAnonymous: current.isAnonymous,
+    );
+    _currentUser = updated;
+    _controller.add(updated);
+    return updated;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    _currentUser = null;
+    _controller.add(null);
   }
 
   @override

@@ -300,14 +300,66 @@ class HeuristicEnemyPolicy implements EnemyPolicy {
       }
     }
 
-    // 3. Otherwise pick the highest strength action available
+    // 3. Tactical rotation when healthy so enemies mix attack, defense, stun,
+    // and counter-reflect instead of deterministically spamming one type.
+    if (!observation.playerStunned && observation.enemyShield < 4) {
+      final mod = observation.turnNumber % 4;
+      if (mod == 2 && observation.enemyShield == 0) {
+        final barrier = _pickStrongestOfType(actions, CardType.defense);
+        if (barrier != null) return barrier.id;
+      } else if (mod == 3) {
+        final stun = _pickStrongestOfType(actions, CardType.stun);
+        if (stun != null) return stun.id;
+      } else if (mod == 0 &&
+          observation.lastObservedPlayerCard == CardType.attack) {
+        final reflect = _pickStrongestOfType(actions, CardType.reflect);
+        if (reflect != null) return reflect.id;
+      }
+    }
+
+    final primaryAttack = _pickStrongestOfType(actions, CardType.attack);
+    if (primaryAttack != null) {
+      return primaryAttack.id;
+    }
+
+    // 4. Fallback: highest strength, preferring proactive card types before reflect.
     actions.sort((a, b) {
       final strengthCmp = b.strength.compareTo(a.strength);
       if (strengthCmp != 0) return strengthCmp;
+      final typeCmp =
+          _typePriority(a.cardType).compareTo(_typePriority(b.cardType));
+      if (typeCmp != 0) return typeCmp;
       return a.id.compareTo(b.id);
     });
 
     return actions.first.id;
+  }
+
+  static LegalEnemyAction? _pickStrongestOfType(
+    List<LegalEnemyAction> actions,
+    CardType type,
+  ) {
+    final matching = actions.where((a) => a.cardType == type).toList();
+    if (matching.isEmpty) return null;
+    matching.sort((a, b) {
+      final cmp = b.strength.compareTo(a.strength);
+      if (cmp != 0) return cmp;
+      return a.id.compareTo(b.id);
+    });
+    return matching.first;
+  }
+
+  static int _typePriority(CardType type) {
+    switch (type) {
+      case CardType.attack:
+        return 0;
+      case CardType.defense:
+        return 1;
+      case CardType.stun:
+        return 2;
+      case CardType.reflect:
+        return 3;
+    }
   }
 }
 

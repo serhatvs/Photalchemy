@@ -1,0 +1,136 @@
+{
+  "run_id": "20261222-043201",
+  "task": "four-class image rarity classification",
+  "data": {
+    "metadata": "metadata.csv",
+    "metadata_sha256": "38b15c579e55d32deeb19ae5798e5a2b9cf8e12e0e78df61d6f626cd32ecaa4d",
+    "images": 90000,
+    "source_dataset": {
+      "larrygzlb1994/lhq_256": 90000
+    },
+    "class_counts": {
+      "Common": 45000,
+      "Rare": 27000,
+      "Epic": 13500,
+      "Legendary": 4500
+    },
+    "grouping": "Exact SHA-256 duplicates share a group; otherwise singleton.",
+    "groups": 89731
+  },
+  "validation": {
+    "outer_folds": 5,
+    "inner_validation": "10% grouped split of each outer training fold",
+    "training_fraction_of_inner_train": 0.1,
+    "training_sizes_by_fold": {
+      "1": {
+        "fit_pool": 64800,
+        "train": 6480,
+        "fraction_of_fit_pool": 0.1
+      },
+      "2": {
+        "fit_pool": 64800,
+        "train": 6480,
+        "fraction_of_fit_pool": 0.1
+      },
+      "3": {
+        "fit_pool": 64800,
+        "train": 6480,
+        "fraction_of_fit_pool": 0.1
+      },
+      "4": {
+        "fit_pool": 64800,
+        "train": 6480,
+        "fraction_of_fit_pool": 0.1
+      },
+      "5": {
+        "fit_pool": 64800,
+        "train": 6480,
+        "fraction_of_fit_pool": 0.1
+      }
+    },
+    "split_seed": 2026,
+    "training_seeds": [
+      17,
+      29,
+      41,
+      53,
+      67
+    ],
+    "bootstrap_samples": 1000,
+    "bootstrap_seed": 1337,
+    "ci": "2.5th and 97.5th percentiles from paired group bootstrap within folds"
+  },
+  "training": {
+    "base_weights": "YOLO11n-cls pretrained weights",
+    "epochs": 10,
+    "patience": 10,
+    "batch": 64,
+    "image_size": 224,
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "torch": "2.11.0+cu128",
+    "ultralytics": "8.4.220",
+    "scikit_learn": "1.9.1"
+  },
+  "metrics_mean": {
+    "yolo": {
+      "accuracy": 0.8952666666666667,
+      "macro_f1": 0.864685432011434,
+      "balanced_accuracy": 0.8583551851851852
+    },
+    "majority": {
+      "accuracy": 0.5,
+      "macro_f1": 0.16666666666666666,
+      "balanced_accuracy": 0.25
+    },
+    "colorfulness": {
+      "accuracy": 0.9994777777777777,
+      "macro_f1": 0.9988604915600187,
+      "balanced_accuracy": 0.9993722222222223
+    }
+  },
+  "group_bootstrap_95_ci": {
+    "yolo": {
+      "accuracy": {
+        "low": 0.8936722856381413,
+        "high": 0.8968157911897933
+      },
+      "macro_f1": {
+        "low": 0.8621130325141734,
+        "high": 0.8671716386759044
+      },
+      "balanced_accuracy": {
+        "low": 0.855629718801471,
+        "high": 0.8611948747335733
+      }
+    },
+    "majority": {
+      "accuracy": {
+        "low": 0.4968011572943727,
+        "high": 0.5032232243004979
+      },
+      "macro_f1": {
+        "low": 0.16595306442321348,
+        "high": 0.16737885469386093
+      },
+      "balanced_accuracy": {
+        "low": 0.25,
+        "high": 0.25
+      }
+    },
+    "colorfulness": {
+      "accuracy": {
+        "low": 0.9993333133969026,
+        "high": 0.9996221639588623
+      },
+      "macro_f1": {
+        "low": 0.9984771670530048,
+        "high": 0.999219379115886
+      },
+      "balanced_accuracy": {
+        "low": 0.9991798671123893,
+        "high": 0.9995574963637938
+      }
+    }
+  },
+  "label_note": "Labels are pseudo-labels assigned by global colorfulness percentiles; the task measures agreement with that labeling rule."
+}
