@@ -3,6 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:photalchemy/app/app.dart';
 
+Finder _startingCharacterOptions() => find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key as ValueKey<String>).value.startsWith('team_start_with_'),
+    );
+
+Future<void> _chooseFirstStartingCharacter(WidgetTester tester) async {
+  expect(find.text('CHOOSE STARTING CHARACTER'), findsOneWidget);
+  await tester.tap(_startingCharacterOptions().first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -36,6 +48,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('team_start_battle_button')));
       await tester.pumpAndSettle();
+      await _chooseFirstStartingCharacter(tester);
       expect(find.text('Turn 1'), findsOneWidget);
       await tester.tap(find.byKey(const Key('battle_skill_attack')));
       await tester.pumpAndSettle();
@@ -118,7 +131,10 @@ void main() {
       );
 
       for (var i = 0; i < 4; i++) {
-        await tester.tap(find.text('Capture & Transmute'));
+        final captureButton = find.byKey(const Key('capture_camera_button'));
+        await tester.ensureVisible(captureButton);
+        await tester.pumpAndSettle();
+        await tester.tap(captureButton);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
@@ -147,6 +163,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('team_start_battle_button')));
       await tester.pumpAndSettle();
+      await _chooseFirstStartingCharacter(tester);
 
       var safetyCounter = 0;
       while (find.text('Play Again').evaluate().isEmpty && safetyCounter < 55) {

@@ -11,6 +11,7 @@ The COMP205 syllabus requires **three genuine ADRs with each of P1, P2 and P3**.
 1. [P2-01: Privacy-Preserving LocationService Abstraction and Multi-Cell Anti-Farming Controls](P2-01-privacy-preserving-location-service.md) — Rejected continuous fine-grained GPS breadcrumb streaming in favor of strict KVKK opt-in, local-only ~1.1 km `LocationSnapshot` reads, and zero cloud location persistence.
 2. [P2-02: Immutable Firestore Battle History Subcollection and Event-Driven Opt-In FCM Alerts](P2-02-firestore-battle-history-and-fcm-events.md) — Rejected mutable profile win/loss counters and unsolicited background timers in favor of append-only `/users/{userId}/battles/{battleId}` records and consent-gated gameplay notifications.
 3. [P2-03: On-Device YOLO11n-cls Mathematical Rarity Scoring, Gallery EXIF Stripping, and Local-Only Location Composition](P2-03-on-device-yolo-rarity-and-gallery-pipeline.md) — Rejected cloud cell hashes, gallery EXIF GPS extraction, and hard `argmax` class overrides in favor of a continuous `0..100` ONNX expectation score composed with local-only location modifiers.
+4. [P2-04: End-to-End Journeys Follow Battle and Scroll Interactions](P2-04-integration-journey-regression-tests.md) — Rejected weakening CI assertions in favor of selecting the starting character and scrolling the capture action into view.
 
 ## Milestone P3 Records
 *(Planned for P3 implementation)*
