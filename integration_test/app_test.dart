@@ -4,10 +4,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:photalchemy/app/app.dart';
 
 Finder _startingCharacterOptions() => find.byWidgetPredicate(
-      (widget) =>
-          widget.key is ValueKey<String> &&
-          (widget.key as ValueKey<String>).value.startsWith('team_start_with_'),
-    );
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key as ValueKey<String>).value.startsWith('team_start_with_'),
+);
 
 Future<void> _chooseFirstStartingCharacter(WidgetTester tester) async {
   expect(find.text('CHOOSE STARTING CHARACTER'), findsOneWidget);
@@ -22,10 +22,9 @@ Future<void> _playBattleTurn(WidgetTester tester) async {
     'battle_skill_special',
   ]) {
     final skillFinder = find.byKey(Key(skillKey));
-    final tapTarget = find.descendant(
-      of: skillFinder,
-      matching: find.byType(InkWell),
-    ).first;
+    final tapTarget = find
+        .descendant(of: skillFinder, matching: find.byType(InkWell))
+        .first;
     if (tester.widget<InkWell>(tapTarget).onTap != null) {
       await tester.tap(skillFinder);
       await tester.pumpAndSettle();
@@ -33,9 +32,7 @@ Future<void> _playBattleTurn(WidgetTester tester) async {
     }
   }
 
-  final activeCard = tester.widget<Text>(
-    find.textContaining('ACTIVE CARD #'),
-  );
+  final activeCard = tester.widget<Text>(find.textContaining('ACTIVE CARD #'));
   final activeCardLabel = activeCard.data!;
   final activeCardNumber = int.parse(
     activeCardLabel.split('#').last.split(':').first,
@@ -138,10 +135,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign in with Google'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Dungeon Record: 0W – 0L (0 matches)'),
-        findsOneWidget,
-      );
+      expect(find.text('Dungeon Record: 0W – 0L (0 matches)'), findsOneWidget);
 
       await tester.ensureVisible(find.byType(Switch));
       await tester.tap(find.byType(Switch));
