@@ -4,10 +4,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:photalchemy/app/app.dart';
 
 Finder _startingCharacterOptions() => find.byWidgetPredicate(
-  (widget) =>
-      widget.key is ValueKey<String> &&
-      (widget.key as ValueKey<String>).value.startsWith('team_start_with_'),
-);
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key as ValueKey<String>).value.startsWith('team_start_with_'),
+    );
 
 Future<void> _chooseFirstStartingCharacter(WidgetTester tester) async {
   expect(find.text('CHOOSE STARTING CHARACTER'), findsOneWidget);
@@ -22,9 +22,8 @@ Future<void> _playBattleTurn(WidgetTester tester) async {
     'battle_skill_special',
   ]) {
     final skillFinder = find.byKey(Key(skillKey));
-    final tapTarget = find
-        .descendant(of: skillFinder, matching: find.byType(InkWell))
-        .first;
+    final tapTarget =
+        find.descendant(of: skillFinder, matching: find.byType(InkWell)).first;
     if (tester.widget<InkWell>(tapTarget).onTap != null) {
       await tester.tap(skillFinder);
       await tester.pumpAndSettle();
