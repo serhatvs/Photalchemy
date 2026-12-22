@@ -9,7 +9,7 @@ void main() {
   testWidgets(
     'P1 end-to-end journey: explore capture -> cards -> battle -> account & FCM',
     (tester) async {
-      await tester.pumpWidget(const PhotalchemyApp());
+      await tester.pumpWidget(const PhotalchemyApp(showOpeningSequence: false));
       await tester.pumpAndSettle();
 
       // 1. Explore tab: capture and transmute a card (starts in KVKK Opt-In Off mode)
@@ -29,11 +29,15 @@ void main() {
       expect(find.text('starter-ember'), findsOneWidget);
       expect(find.text('card-2'), findsOneWidget);
 
-      // 3. Battle tab: resolve a simultaneous turn
+      // 3. Battle tab: select enemy -> select team -> resolve simultaneous turn
       await tester.tap(find.byIcon(Icons.shield_outlined));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mission_start_mission-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team_start_battle_button')));
+      await tester.pumpAndSettle();
       expect(find.text('Turn 1'), findsOneWidget);
-      await tester.tap(find.text('slash (4)'));
+      await tester.tap(find.byKey(const Key('battle_skill_attack')));
       await tester.pumpAndSettle();
       expect(find.text('Turn 2'), findsOneWidget);
 
@@ -67,7 +71,7 @@ void main() {
   testWidgets(
     'P2 end-to-end journey: KVKK opt-in local location, gallery pick, battle persistence, and FCM events',
     (tester) async {
-      await tester.pumpWidget(const PhotalchemyApp());
+      await tester.pumpWidget(const PhotalchemyApp(showOpeningSequence: false));
       await tester.pumpAndSettle();
 
       // 1. Sign in and opt in to event-driven FCM notifications
@@ -136,13 +140,17 @@ void main() {
         contains('Cell depleted (4/4)'),
       );
 
-      // 5. Battle tab: complete an encounter so BattleHistoryRecord persists
+      // 5. Battle tab: select enemy -> team -> complete an encounter so BattleHistoryRecord persists
       await tester.tap(find.byIcon(Icons.shield_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mission_start_mission-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('team_start_battle_button')));
       await tester.pumpAndSettle();
 
       var safetyCounter = 0;
       while (find.text('Play Again').evaluate().isEmpty && safetyCounter < 55) {
-        await tester.tap(find.text('slash (4)'));
+        await tester.tap(find.byKey(const Key('battle_skill_attack')));
         await tester.pumpAndSettle();
         safetyCounter += 1;
       }

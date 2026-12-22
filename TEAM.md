@@ -9,7 +9,7 @@
 
 | Name | GitHub | Role(s) | Primary responsibilities | Main collaboration |
 | --- | --- | --- | --- | --- |
-| Serhat Yavuz | [@serhatvs](https://github.com/serhatvs) | AI Lead & Architecture / Quality Lead | Own-trained competitive battle policy (Track A), color-to-card generator, architecture, model evaluation and quality coordination | Ali (photo capture/color adapter), Kadir (battle engine/legal moves) |
+| Serhat Yavuz | [@serhatvs](https://github.com/serhatvs) | AI Lead & Architecture / Quality Lead | Own-trained YOLO rarity classifier (Track A), color-to-card generator, architecture, model evaluation and quality coordination | Ali (photo capture/color adapter), Kadir (battle engine/legal moves) |
 | Ali Çavdar | [@cavdara549-create](https://github.com/cavdara549-create) | UI Lead | Flutter UI/UX, navigation, camera, inventory and battle screens, widget tests | Serhat (inference), Kadir (battle state) |
 | Şükrü Öztürk | [@sukrucanozturk98](https://github.com/sukrucanozturk98) | Back-end Lead | Firebase Auth, Firestore, security rules, FCM, player persistence and location rarity | Ali (UI data), Serhat (rarity rules) |
 | Kadir Zongur | [@kadirzongur64-byte](https://github.com/kadirzongur64-byte) | Gameplay & GenAI Lead | Turn-based combat, cards/effects integration, dungeon systems, GenAI enemy agent (Track B), 20+ evaluation scenarios | Ali (battle UI), Serhat (card/domain boundaries) |
@@ -39,7 +39,7 @@
 *(Remember: in the individual oral defense every member explains their own commits.)*
 
 ## Course responsibilities
-- **Both AI tracks in depth** for our four-member team (Team size = 4): Track A own-trained battle policy with grouped validation, confidence intervals, and model card; Track B tool-calling enemy agent with at least 20 evaluation scenarios, prompt-injection test, and offline fallback.
+- **Both AI tracks in depth** for our four-member team (Team size = 4): Track A own-trained YOLO rarity classifier with grouped validation, multiple seeds, baselines, confidence intervals, and model card; Track B tool-calling enemy agent with at least 20 evaluation scenarios, prompt-injection test, and offline fallback.
 - **Milestones:** P0 Proposal (25 Oct), P1 Skeleton (13 Nov), P2 AI Progress (25 Dec), P3 Code Freeze (3 Jan, 23:59), Final Demo & Oral Defense (4 & 6 Jan).
 - **ADRs & Sub-agent feature:** Three genuine AI Decision Records per milestone P1–P3; `AGENTS.md` + sub-agent workflow transcript by P3.
 - Respect course AI-use zones; never submit code you cannot explain or share secrets/personal data with AI tools.

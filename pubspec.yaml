@@ -26,3 +26,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/rarity_model.onnx
+    - assets/images/cards/
+    - assets/images/ui/
+    - assets/icons/

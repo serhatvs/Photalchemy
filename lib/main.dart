@@ -2,19 +2,32 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:photalchemy/app/app.dart';
 import 'package:photalchemy/app/app_controller.dart';
+import 'package:photalchemy/core/permissions/runtime_permission_service.dart';
 import 'package:photalchemy/core/storage/cloud_firestore_gateway.dart';
 import 'package:photalchemy/features/auth/data/firebase_auth_repository.dart';
+import 'package:photalchemy/features/auth/domain/account_preferences_store.dart';
 import 'package:photalchemy/features/auth/domain/battle_history_repository.dart';
 import 'package:photalchemy/features/auth/domain/profile_repository.dart';
 import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
 import 'package:photalchemy/features/cards/data/onnx_rarity_score_service.dart';
+import 'package:photalchemy/features/cards/domain/local_card_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final onnxRarityScorer = OnnxRarityScoreService();
   final photoCaptureService = DevicePhotoCaptureService();
+  final appFilesDir = await resolveAppFilesDir();
+  final preferencesStore = FileAccountPreferencesStore(
+    filePath:
+        appFilesDir != null ? '$appFilesDir/photalchemy_prefs.json' : null,
+  );
+  final localCardStore = FileLocalCardStore(
+    filePath: appFilesDir != null
+        ? '$appFilesDir/photalchemy_guest_cards.json'
+        : null,
+  );
 
   AppController controller;
   try {
@@ -37,6 +50,9 @@ Future<void> main() async {
       ),
       photoCaptureService: photoCaptureService,
       rarityScoreService: onnxRarityScorer,
+      preferencesStore: preferencesStore,
+      localCardStore: localCardStore,
+      permissionService: const MethodChannelPermissionService(),
     );
   } catch (_) {
     // When running without platform google-services.json, fall back cleanly to
@@ -44,8 +60,17 @@ Future<void> main() async {
     controller = AppController(
       photoCaptureService: photoCaptureService,
       rarityScoreService: onnxRarityScorer,
+      preferencesStore: preferencesStore,
+      localCardStore: localCardStore,
+      permissionService: const MethodChannelPermissionService(),
     );
   }
 
-  runApp(PhotalchemyApp(controller: controller));
+  await controller.initializeSession();
+  runApp(
+    PhotalchemyApp(
+      controller: controller,
+      requireAccountOnLaunch: true,
+    ),
+  );
 }

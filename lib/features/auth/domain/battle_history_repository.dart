@@ -96,6 +96,11 @@ abstract class BattleHistoryRepository {
     required String userId,
     required BattleHistoryRecord record,
   });
+
+  Future<void> deleteBattle({
+    required String userId,
+    required String battleId,
+  });
 }
 
 /// Firestore-backed implementation of [BattleHistoryRepository] enforcing
@@ -149,6 +154,24 @@ class FirestoreBattleHistoryRepository implements BattleHistoryRepository {
       await gateway.setDocument(
         path: 'users/$userId/battles/${record.id}',
         data: record.toJson(),
+        authenticatedUid: authenticatedUidProvider(),
+      );
+    } on FirestoreSecurityException catch (e) {
+      throw BattleHistoryRepositoryException(e.message, cause: e);
+    }
+  }
+
+  @override
+  Future<void> deleteBattle({
+    required String userId,
+    required String battleId,
+  }) async {
+    if (userId.trim().isEmpty || battleId.trim().isEmpty) {
+      throw ArgumentError('userId and battleId must be nonempty');
+    }
+    try {
+      await gateway.deleteDocument(
+        path: 'users/$userId/battles/$battleId',
         authenticatedUid: authenticatedUidProvider(),
       );
     } on FirestoreSecurityException catch (e) {

@@ -12,7 +12,7 @@
 | Widget | Auth error states, camera permission-denied screen, inventory/empty states, battle controls and accessibility | Ali |
 | Service / repository | Mock Firebase repositories, offline retries, auth failures, invalid card writes, persisted inventory isolation | Şükrü |
 | Firebase rules | Authenticated owner allowed; unauthenticated and cross-user reads/writes rejected; invalid writes blocked | Şükrü |
-| Track A evaluation | Simulated-match data, held-out opponent win rate vs random/heuristic, match-grouped validation, 95% intervals and trained-policy model card | Serhat |
+| Track A evaluation | Rarity-classification data/label provenance, grouped five-fold evaluation, at least five training seeds, simple baselines, group-bootstrap 95% intervals and model card | Serhat |
 | Track B evaluation | At least 20 fixed scenarios with legal/illegal actions, malformed tool calls, timeouts, prompt injection and deterministic fallback | Kadir |
 | End-to-end | Sign in → choose/capture image → receive card → inspect collection → battle, including denial/offline paths | All |
 
