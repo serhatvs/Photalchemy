@@ -8,6 +8,9 @@ import 'package:photalchemy/features/auth/data/firebase_auth_repository.dart';
 import 'package:photalchemy/features/auth/domain/account_preferences_store.dart';
 import 'package:photalchemy/features/auth/domain/battle_history_repository.dart';
 import 'package:photalchemy/features/auth/domain/profile_repository.dart';
+import 'package:photalchemy/features/battle/data/firebase_ai_enemy_client.dart';
+import 'package:photalchemy/features/battle/domain/enemy_policy.dart';
+import 'package:photalchemy/features/battle/domain/tool_calling_enemy_policy.dart';
 import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
 import 'package:photalchemy/features/cards/data/onnx_rarity_score_service.dart';
@@ -35,6 +38,13 @@ Future<void> main() async {
     await Firebase.initializeApp();
     final authRepository = FirebaseAuthRepository();
     final firestoreGateway = CloudFirestoreGateway();
+    final enemyPolicy = SafeFallbackEnemyPolicy(
+      primaryPolicy: ToolCallingEnemyPolicy(
+        modelClient: FirebaseAiToolCallingClient(),
+      ),
+      fallbackPolicy: const HeuristicEnemyPolicy(),
+      timeout: const Duration(milliseconds: 4000),
+    );
     controller = AppController(
       authRepository: authRepository,
       cardRepository: FirestoreCardRepository(
@@ -55,6 +65,7 @@ Future<void> main() async {
       localCardStore: localCardStore,
       locationService: GeolocatorLocationService(),
       permissionService: const MethodChannelPermissionService(),
+      enemyPolicy: enemyPolicy,
     );
   } catch (_) {
     // When running without platform google-services.json, fall back cleanly to
