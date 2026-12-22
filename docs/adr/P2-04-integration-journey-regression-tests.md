@@ -18,4 +18,4 @@ Changing the battle UI to skip its starting-character choice or removing the fai
 
 ## Verification
 
-The Actions log identified the missing `CHOOSE STARTING CHARACTER` interaction before the `Turn 1` assertion and a missed hit test on the capture control during the repeated-capture loop. After those fixes, P1 passed and P2 exposed that the journey kept tapping a defeated active card; the test now switches to a living teammate when no skill is available. Formatting, analysis and unit/widget tests passed in CI; the integration test still needs a successful CI run.
+The Actions log identified the missing `CHOOSE STARTING CHARACTER` interaction before the `Turn 1` assertion and a missed hit test on the capture control during the repeated-capture loop. After those fixes, P1 passed and P2 exposed that the journey kept tapping a defeated active card; the test now switches to a living teammate when no skill is available. GitHub Actions run [50985441903](https://github.com/serhatvs/Photalchemy/actions/runs/50985441903) passed formatting, analysis, unit/widget tests, and both integration journeys.
