@@ -33,12 +33,14 @@ Future<void> _playBattleTurn(WidgetTester tester) async {
     }
   }
 
-  final activeCardLabel =
-      tester.widget<Text>(find.textContaining('ACTIVE CARD #')).data!;
-  final activeIndex = int.parse(
-        RegExp(r'ACTIVE CARD #(\d+)').firstMatch(activeCardLabel)!.group(1)!,
-      ) -
-      1;
+  final activeCard = tester.widget<Text>(
+    find.textContaining('ACTIVE CARD #'),
+  );
+  final activeCardLabel = activeCard.data!;
+  final activeCardNumber = int.parse(
+    activeCardLabel.split('#').last.split(':').first,
+  );
+  final activeIndex = activeCardNumber - 1;
   await tester.tap(find.byKey(const Key('battle_change_card_button')));
   await tester.pumpAndSettle();
 
