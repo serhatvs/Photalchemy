@@ -15,6 +15,50 @@ Future<void> _chooseFirstStartingCharacter(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _playBattleTurn(WidgetTester tester) async {
+  for (final skillKey in [
+    'battle_skill_attack',
+    'battle_skill_defend',
+    'battle_skill_special',
+  ]) {
+    final skillFinder = find.byKey(Key(skillKey));
+    final tapTarget = find.descendant(
+      of: skillFinder,
+      matching: find.byType(InkWell),
+    ).first;
+    if (tester.widget<InkWell>(tapTarget).onTap != null) {
+      await tester.tap(skillFinder);
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+
+  final activeCardLabel =
+      tester.widget<Text>(find.textContaining('ACTIVE CARD #')).data!;
+  final activeIndex = int.parse(
+        RegExp(r'ACTIVE CARD #(\d+)').firstMatch(activeCardLabel)!.group(1)!,
+      ) -
+      1;
+  await tester.tap(find.byKey(const Key('battle_change_card_button')));
+  await tester.pumpAndSettle();
+
+  for (var index = 0; index < 4; index++) {
+    if (index == activeIndex) continue;
+    final card = find.byKey(Key('battle_switch_card_$index'));
+    final isDefeated = find
+        .descendant(of: card, matching: find.text('DEFEATED'))
+        .evaluate()
+        .isNotEmpty;
+    if (!isDefeated) {
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+
+  fail('No living battle card is available to take a turn.');
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -167,8 +211,7 @@ void main() {
 
       var safetyCounter = 0;
       while (find.text('Play Again').evaluate().isEmpty && safetyCounter < 55) {
-        await tester.tap(find.byKey(const Key('battle_skill_attack')));
-        await tester.pumpAndSettle();
+        await _playBattleTurn(tester);
         safetyCounter += 1;
       }
       expect(find.text('Play Again'), findsOneWidget);

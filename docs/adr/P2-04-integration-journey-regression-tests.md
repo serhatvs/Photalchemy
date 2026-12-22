@@ -10,7 +10,7 @@ The GitHub Actions integration job failed in both end-to-end journeys. The P1 jo
 
 ## Accepted suggestion and resulting change
 
-Updated `integration_test/app_test.dart` to choose the first offered starting character in both battle journeys and to scroll the keyed capture control into view before repeated captures. The tests now follow the existing app flow and interact with the intended visible control.
+Updated `integration_test/app_test.dart` to choose the first offered starting character in both battle journeys, scroll the keyed capture control into view before repeated captures, and use an available skill or switch to a living card during the P2 battle. The tests now follow the existing app flow and keep the encounter progressing after the active card is defeated.
 
 ## Rejected suggestion
 
@@ -18,4 +18,4 @@ Changing the battle UI to skip its starting-character choice or removing the fai
 
 ## Verification
 
-The Actions log identified the missing `CHOOSE STARTING CHARACTER` interaction before the `Turn 1` assertion and a missed hit test on the capture control during the repeated-capture loop. Local Flutter execution was unavailable in this environment; the updated integration test should be verified with `flutter test -d flutter-tester integration_test`.
+The Actions log identified the missing `CHOOSE STARTING CHARACTER` interaction before the `Turn 1` assertion and a missed hit test on the capture control during the repeated-capture loop. After those fixes, P1 passed and P2 exposed that the journey kept tapping a defeated active card; the test now switches to a living teammate when no skill is available. Formatting, analysis and unit/widget tests passed in CI; the integration test still needs a successful CI run.
