@@ -38,6 +38,18 @@ def prepare(metadata: Path, images: Path, output: Path) -> None:
     if unknown:
         raise ValueError(f"Unexpected rarity labels in metadata.csv: {unknown}")
 
+    missing_images = [
+        images / filename
+        for filename in frame["filename"]
+        if not (images / filename).is_file()
+    ]
+    if missing_images:
+        examples = ", ".join(str(path) for path in missing_images[:5])
+        raise FileNotFoundError(
+            f"{len(missing_images)} required source images are missing; "
+            f"examples: {examples}"
+        )
+
     print(f"[1/3] Read {len(frame)} rows from {metadata}")
     train_frame, val_frame = train_test_split(
         frame,
@@ -59,18 +71,11 @@ def prepare(metadata: Path, images: Path, output: Path) -> None:
             (split_dir / class_name).mkdir(parents=True, exist_ok=True)
 
     print(f"[3/3] Copying images into {output} ...")
-    skipped = []
     for split_name, split_frame in (("train", train_frame), ("val", val_frame)):
         for row in split_frame.itertuples(index=False):
             source = images / row.filename
             destination = output / split_name / row.rarity / row.filename
-            try:
-                shutil.copy2(source, destination)
-            except OSError as exc:
-                skipped.append((str(source), str(exc)))
-
-    if skipped:
-        print(f"  WARNING: {len(skipped)} files could not be copied, e.g. {skipped[0]}")
+            shutil.copy2(source, destination)
 
     print("\n=== YOLO-Classify dataset ===")
     for split_name in ("train", "val"):

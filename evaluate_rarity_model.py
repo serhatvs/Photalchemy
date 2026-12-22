@@ -368,6 +368,15 @@ def run(args: argparse.Namespace) -> Path:
         work_dir.mkdir(parents=True, exist_ok=False)
         result_dir.mkdir(parents=True, exist_ok=False)
 
+    training_metadata_path = work_dir / "training_metadata.json"
+    if training_metadata_path.is_file():
+        training_metadata = json.loads(
+            training_metadata_path.read_text(encoding="utf-8")
+        )
+        base_weights_by_fit = training_metadata.get("base_weights_by_fit", {})
+    else:
+        base_weights_by_fit = {}
+
     metadata, group_count = fingerprint_groups(
         metadata, args.images, args.work_root / "image_groups.csv"
     )
@@ -467,8 +476,14 @@ def run(args: argparse.Namespace) -> Path:
                 if not checkpoint.is_file():
                     raise FileNotFoundError(f"Missing checkpoint: {checkpoint}")
                 model = YOLO(str(checkpoint))
+                base_weights = base_weights_by_fit.get(run_name)
+                if base_weights is None:
+                    raise ValueError(
+                        f"Cannot resume {run_name}: actual base weights are missing "
+                        f"from {training_metadata_path}"
+                    )
             else:
-                model, checkpoint = train_model(
+                model, checkpoint, base_weights = train_model(
                     fold_root,
                     epochs=args.epochs,
                     imgsz=args.imgsz,
@@ -477,6 +492,14 @@ def run(args: argparse.Namespace) -> Path:
                     seed=seed,
                     project=work_dir / "ultralytics",
                     name=run_name,
+                )
+                base_weights_by_fit[run_name] = base_weights
+                training_metadata_path.write_text(
+                    json.dumps(
+                        {"base_weights_by_fit": base_weights_by_fit},
+                        indent=2,
+                    ),
+                    encoding="utf-8",
                 )
             predicted = _predict(model, test, args.imgsz, args.batch)
             fold_data["yolo"][seed] = predicted
@@ -546,7 +569,8 @@ def run(args: argparse.Namespace) -> Path:
             "ci": "2.5th and 97.5th percentiles from paired group bootstrap within folds",
         },
         "training": {
-            "base_weights": "YOLO11n-cls pretrained weights",
+            "base_weights": sorted(set(base_weights_by_fit.values())),
+            "base_weights_by_fit": base_weights_by_fit,
             "epochs": args.epochs,
             "patience": args.patience,
             "batch": args.batch,

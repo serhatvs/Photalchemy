@@ -91,6 +91,48 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('rejects images exceeding the maximum dimension before decoding', () {
+      final oversized = _jpegWithDimensions(
+        PhotoDecoder.maxImageDimension + 1,
+        1,
+      );
+
+      expect(
+        () => PhotoDecoder.decodeAndSanitize(
+          oversized,
+          source: PhotoSourceType.camera,
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('dimensions exceed'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects images exceeding the pixel limit before decoding', () {
+      final oversized = _jpegWithDimensions(
+        PhotoDecoder.maxImageDimension,
+        PhotoDecoder.maxImagePixels ~/ PhotoDecoder.maxImageDimension + 1,
+      );
+
+      expect(
+        () => PhotoDecoder.decodeAndSanitize(
+          oversized,
+          source: PhotoSourceType.gallery,
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('dimensions exceed'),
+          ),
+        ),
+      );
+    });
   });
 
   group('OnnxRarityScoreService headless fallback', () {
@@ -110,4 +152,47 @@ void main() {
       await service.dispose();
     });
   });
+}
+
+Uint8List _jpegWithDimensions(int width, int height) {
+  final bytes = Uint8List.fromList(
+    img.encodeJpg(img.Image(width: 1, height: 1)),
+  );
+  const startOfFrameMarkers = <int>{
+    0xc0,
+    0xc1,
+    0xc2,
+    0xc3,
+    0xc5,
+    0xc6,
+    0xc7,
+    0xc9,
+    0xca,
+    0xcb,
+    0xcd,
+    0xce,
+    0xcf,
+  };
+
+  var offset = 2;
+  while (offset + 3 < bytes.length) {
+    if (bytes[offset] != 0xff) {
+      offset++;
+      continue;
+    }
+
+    final marker = bytes[offset + 1];
+    final segmentLength = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (startOfFrameMarkers.contains(marker)) {
+      bytes[offset + 5] = (height >> 8) & 0xff;
+      bytes[offset + 6] = height & 0xff;
+      bytes[offset + 7] = (width >> 8) & 0xff;
+      bytes[offset + 8] = width & 0xff;
+      return bytes;
+    }
+
+    offset += segmentLength + 2;
+  }
+
+  throw StateError('JPEG frame header not found');
 }

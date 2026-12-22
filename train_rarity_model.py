@@ -52,7 +52,7 @@ def train(
     seed: int = 42,
     project: Path | None = None,
     name: str | None = None,
-) -> tuple[YOLO, Path]:
+) -> tuple[YOLO, Path, str]:
     model, base_weights = load_model()
     started_at = time.time()
 
@@ -103,7 +103,7 @@ def train(
     print(f"Best checkpoint: {best_pt}")
 
     # Re-load the best weights so validation/export always use the best model.
-    return YOLO(str(best_pt)), best_pt
+    return YOLO(str(best_pt)), best_pt, base_weights
 
 
 def validate(model: YOLO, data: Path, imgsz: int) -> dict:
@@ -198,7 +198,7 @@ def main() -> int:
         return 1
 
     try:
-        model, best_pt = train(
+        model, best_pt, base_weights = train(
             args.data,
             args.epochs,
             args.imgsz,
@@ -221,6 +221,7 @@ def main() -> int:
         **metrics,
         "onnx_path": str(onnx_path),
         "checkpoint": str(best_pt.resolve()),
+        "base_weights": base_weights,
         "imgsz": args.imgsz,
         "epochs": args.epochs,
         "batch": args.batch,

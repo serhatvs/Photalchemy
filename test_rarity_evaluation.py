@@ -1,10 +1,13 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
+import prepare_yolo_data
+import train_rarity_model
 from evaluate_rarity_model import (
     colorfulness_baseline,
     fingerprint_groups,
@@ -92,6 +95,73 @@ class RarityEvaluationTests(unittest.TestCase):
             {"yolo", "majority", "colorfulness"},
         )
         self.assertIn("accuracy", first["yolo"])
+
+    def test_prepare_yolo_data_fails_fast_when_source_image_is_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            images = root / "images"
+            images.mkdir()
+            for filename in ("c.jpg", "r.jpg", "e.jpg"):
+                (images / filename).write_bytes(b"img")
+
+            metadata_path = root / "metadata.csv"
+            pd.DataFrame(
+                {
+                    "filename": ["c.jpg", "r.jpg", "e.jpg", "missing.jpg"],
+                    "rarity": ["Common", "Rare", "Epic", "Legendary"],
+                }
+            ).to_csv(metadata_path, index=False)
+
+            with self.assertRaises(FileNotFoundError) as context:
+                prepare_yolo_data.prepare(
+                    metadata_path, images, root / "yolo_dataset"
+                )
+
+            self.assertIn("required source images are missing", str(context.exception))
+
+    def test_train_rarity_model_returns_actual_fallback_base_weights(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data_dir = root / "data"
+            data_dir.mkdir()
+            project_dir = root / "runs"
+
+            class _FakeModel:
+                def train(self, **kwargs):
+                    weights_dir = (
+                        Path(kwargs["project"]) / kwargs["name"] / "weights"
+                    )
+                    weights_dir.mkdir(parents=True, exist_ok=True)
+                    (weights_dir / "best.pt").write_bytes(b"pt")
+
+            loaded_checkpoints = []
+
+            def _fake_yolo(path):
+                loaded_checkpoints.append(path)
+                return _FakeModel()
+
+            with (
+                patch.object(
+                    train_rarity_model,
+                    "load_model",
+                    return_value=(_FakeModel(), "yolov8n-cls.pt"),
+                ),
+                patch.object(train_rarity_model, "YOLO", side_effect=_fake_yolo),
+            ):
+                _, best_pt, base_weights = train_rarity_model.train(
+                    data=data_dir,
+                    epochs=1,
+                    imgsz=224,
+                    batch=8,
+                    patience=1,
+                    seed=7,
+                    project=project_dir,
+                    name="fallback-run",
+                )
+
+            self.assertEqual(base_weights, "yolov8n-cls.pt")
+            self.assertTrue(best_pt.is_file())
+            self.assertEqual(loaded_checkpoints, [str(best_pt)])
 
 
 if __name__ == "__main__":

@@ -271,7 +271,7 @@ class AppController extends ChangeNotifier {
   final List<GameCard> _enemyTeamCards = [];
   final Map<String, BattleCombatant> _enemyTeamCombatants = {};
   int _activeEnemyTeamIndex = 0;
-  final Map<BattleSkillSlot, int> _basicSkillCooldowns = {};
+  final Map<String, Map<BattleSkillSlot, int>> _basicSkillCooldowns = {};
   final Map<String, int> _specialCooldowns = {};
   final Map<String, int> _enemyStunCooldowns = {};
   final Set<String> _clearedMissionIds = {};
@@ -381,9 +381,9 @@ class AppController extends ChangeNotifier {
   int get activeEnemyCardIndex => _activeEnemyTeamIndex;
   GameCard get activeEnemyCard => _enemyTeamCards[_activeEnemyTeamIndex];
   int get activeCardAttackCooldown =>
-      _basicSkillCooldowns[BattleSkillSlot.basicAttack] ?? 0;
+      _basicSkillCooldownFor(activeBattleCard.id, BattleSkillSlot.basicAttack);
   int get activeCardDefendCooldown =>
-      _basicSkillCooldowns[BattleSkillSlot.basicDefend] ?? 0;
+      _basicSkillCooldownFor(activeBattleCard.id, BattleSkillSlot.basicDefend);
   int specialCooldownFor(String cardId) => _specialCooldowns[cardId] ?? 0;
   int get activeCardSpecialCooldown => specialCooldownFor(activeBattleCard.id);
   Set<String> get clearedMissionIds => Set.unmodifiable(_clearedMissionIds);
@@ -505,9 +505,9 @@ class AppController extends ChangeNotifier {
 
   Future<void> toggleLocationOptOut(bool optedOut) async {
     if (!optedOut) {
-      final granted =
+      final runtimePermissionGranted =
           await _permissionService.requestCoarseLocationPermission();
-      if (!granted) {
+      if (!runtimePermissionGranted) {
         await _locationService.setOptOut(true);
         _emitMessage(
           'Location permission denied — staying in privacy fallback mode.',
@@ -515,8 +515,23 @@ class AppController extends ChangeNotifier {
         notifyListeners();
         return;
       }
+
+      final locationPermission = await _locationService.requestPermission();
+      if (locationPermission != LocationPermission.granted) {
+        await _locationService.setOptOut(true);
+        _emitMessage(
+          'Location unavailable — staying in privacy fallback mode.',
+        );
+        notifyListeners();
+        return;
+      }
     }
     await _locationService.setOptOut(optedOut);
+    if (!optedOut && _locationService.currentLocation == null) {
+      _emitMessage(
+        'Could not get a device location — staying in privacy fallback mode.',
+      );
+    }
     notifyListeners();
   }
 
@@ -776,6 +791,7 @@ class AppController extends ChangeNotifier {
 
       _teamCombatants[activeCardId] = nextState.player;
       _enemyTeamCombatants[activeEnemyCardId] = nextState.enemy;
+      var nextEnemyCardId = activeEnemyCardId;
       final hasLivingPlayerTeam = activeBattleTeam.any(
         (card) => _teamCombatants[card.id]?.isDefeated != true,
       );
@@ -786,9 +802,10 @@ class AppController extends ChangeNotifier {
         _activeEnemyTeamIndex = _enemyTeamCards.indexWhere(
           (card) => _enemyTeamCombatants[card.id]?.isDefeated != true,
         );
+        nextEnemyCardId = _enemyTeamCards[_activeEnemyTeamIndex].id;
       }
       final nextEnemy = hasLivingEnemyTeam
-          ? _enemyTeamCombatants[activeEnemyCard.id]!
+          ? _enemyTeamCombatants[nextEnemyCardId]!
           : nextState.enemy;
       _battleState = nextState.copyWith(
         enemy: nextEnemy,
@@ -902,11 +919,17 @@ class AppController extends ChangeNotifier {
       ..clear()
       ..addAll(updatedSpecial);
 
-    final updatedBasic = <BattleSkillSlot, int>{};
-    for (final entry in _basicSkillCooldowns.entries) {
-      final remaining = entry.value - 1;
-      if (remaining > 0) {
-        updatedBasic[entry.key] = remaining;
+    final updatedBasic = <String, Map<BattleSkillSlot, int>>{};
+    for (final cardEntry in _basicSkillCooldowns.entries) {
+      final cardCooldowns = <BattleSkillSlot, int>{};
+      for (final entry in cardEntry.value.entries) {
+        final remaining = entry.value - 1;
+        if (remaining > 0) {
+          cardCooldowns[entry.key] = remaining;
+        }
+      }
+      if (cardCooldowns.isNotEmpty) {
+        updatedBasic[cardEntry.key] = cardCooldowns;
       }
     }
     _basicSkillCooldowns
@@ -914,11 +937,14 @@ class AppController extends ChangeNotifier {
       ..addAll(updatedBasic);
   }
 
+  int _basicSkillCooldownFor(String cardId, BattleSkillSlot slot) =>
+      _basicSkillCooldowns[cardId]?[slot] ?? 0;
+
   Future<void> playBattleSkill(BattleCardSkill skill) async {
     final activeId = activeBattleCard.id;
     final currentCooldown = skill.isSpecial
         ? specialCooldownFor(activeId)
-        : _basicSkillCooldowns[skill.slot] ?? 0;
+        : _basicSkillCooldownFor(activeId, skill.slot);
     if (currentCooldown > 0) {
       _emitMessage(
         '${skill.name} is recharging ($currentCooldown turn left).',
@@ -937,7 +963,7 @@ class AppController extends ChangeNotifier {
       if (skill.isSpecial) {
         _specialCooldowns[activeId] = 2;
       } else {
-        _basicSkillCooldowns[skill.slot] = 1;
+        _basicSkillCooldowns.putIfAbsent(activeId, () => {})[skill.slot] = 1;
       }
     }
     notifyListeners();
@@ -1104,6 +1130,7 @@ class AppController extends ChangeNotifier {
       await reloadCollection();
       if (guestCardsToMigrate.isNotEmpty) {
         var migratedCount = 0;
+        final uploadedGuestCardIds = <String>{};
         final existingIds = _collection.map((c) => c.id).toSet();
         for (final guestCard in guestCardsToMigrate.reversed) {
           do {
@@ -1123,11 +1150,20 @@ class AppController extends ChangeNotifier {
             await _cardRepository.saveCard(userId: user.id, card: migrated);
             _collection.insert(0, migrated);
             migratedCount += 1;
+            uploadedGuestCardIds.add(guestCard.id);
           } on CardRepositoryException catch (e) {
             _emitMessage('Sync warning for $migratedId: ${e.message}');
           }
         }
-        await _localCardStore?.clear();
+        final localCardStore = _localCardStore;
+        if (localCardStore != null && uploadedGuestCardIds.isNotEmpty) {
+          final localCards = await localCardStore.loadCards();
+          await localCardStore.saveCards(
+            localCards
+                .where((card) => !uploadedGuestCardIds.contains(card.id))
+                .toList(),
+          );
+        }
         if (migratedCount > 0) {
           _emitMessage('Synced $migratedCount local card(s) to your account!');
           notifyListeners();
@@ -1258,6 +1294,8 @@ class AppController extends ChangeNotifier {
         _selectedBattleTeam.clear();
         _activeTeamIndex = 0;
         _specialCooldowns.clear();
+        _basicSkillCooldowns.clear();
+        _enemyStunCooldowns.clear();
         _battleStage = BattleFlowStage.enemySelect;
       }
     }
@@ -1304,6 +1342,8 @@ class AppController extends ChangeNotifier {
       _selectedBattleTeam.clear();
       _activeTeamIndex = 0;
       _specialCooldowns.clear();
+      _basicSkillCooldowns.clear();
+      _enemyStunCooldowns.clear();
       _battleStage = BattleFlowStage.enemySelect;
       _clearedMissionIds.clear();
       _collectionErrorMessage = null;
@@ -1341,6 +1381,8 @@ class AppController extends ChangeNotifier {
     _selectedBattleTeam.clear();
     _activeTeamIndex = 0;
     _specialCooldowns.clear();
+    _basicSkillCooldowns.clear();
+    _enemyStunCooldowns.clear();
     _battleStage = BattleFlowStage.enemySelect;
     _clearedMissionIds.clear();
     _collectionErrorMessage = null;
@@ -1394,8 +1436,8 @@ class AppController extends ChangeNotifier {
       userId: _isAuthenticated ? (_userId ?? 'player') : 'guest',
       outcome: outcome,
       turnsPlayed: (completedState.turnNumber - 1).clamp(1, 51),
-      playerFinalHp: completedState.player.hp.clamp(0, 10),
-      enemyFinalHp: completedState.enemy.hp.clamp(0, 10),
+      playerFinalHp: completedState.player.hp,
+      enemyFinalHp: completedState.enemy.hp,
     );
 
     if (_isAuthenticated && _userId != null) {

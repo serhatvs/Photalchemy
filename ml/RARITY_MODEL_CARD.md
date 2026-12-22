@@ -37,6 +37,9 @@ Legendary labels. Exact-byte hashing produced 89,731 groups.
 - Five distinct training seeds per fold (25 YOLO fits in total).
 - Training cap: 10 epochs, batch size 64, image size 224, pretrained
   `yolo11n-cls.pt` initialization.
+- The scripts record the actual base-weight filename loaded in training and
+  evaluation metadata; when YOLO11 weights are unavailable, the configured
+  `yolov8n-cls.pt` fallback is recorded instead.
 - Baselines: majority class and colorfulness thresholds fitted only on each
   fold's training subset.
 - Metrics: accuracy, macro-F1, and four-class macro recall (reported as

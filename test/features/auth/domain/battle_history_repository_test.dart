@@ -41,6 +41,39 @@ void main() {
       expect(battles.first.enemyFinalHp, 0);
     });
 
+    test('preserves mission HP values greater than 10', () async {
+      final laterMissionRecord = BattleHistoryRecord(
+        id: 'battle-later-mission',
+        userId: 'user_alice',
+        outcome: BattleOutcome.defeat,
+        turnsPlayed: 4,
+        playerFinalHp: 0,
+        enemyFinalHp: 18,
+      );
+
+      await repository.recordBattle(
+        userId: 'user_alice',
+        record: laterMissionRecord,
+      );
+
+      final loaded = await repository.getBattles(userId: 'user_alice');
+      expect(loaded.single.enemyFinalHp, 18);
+    });
+
+    test('rejects negative final HP', () {
+      expect(
+        () => BattleHistoryRecord(
+          id: 'invalid-battle',
+          userId: 'user_alice',
+          outcome: BattleOutcome.defeat,
+          turnsPlayed: 1,
+          playerFinalHp: -1,
+          enemyFinalHp: 18,
+        ),
+        throwsRangeError,
+      );
+    });
+
     test('rejects unauthenticated and cross-user battle reads and writes',
         () async {
       await repository.recordBattle(

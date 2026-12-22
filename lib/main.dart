@@ -12,6 +12,7 @@ import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
 import 'package:photalchemy/features/cards/data/onnx_rarity_score_service.dart';
 import 'package:photalchemy/features/cards/domain/local_card_store.dart';
+import 'package:photalchemy/features/exploration/data/geolocator_location_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,6 +53,7 @@ Future<void> main() async {
       rarityScoreService: onnxRarityScorer,
       preferencesStore: preferencesStore,
       localCardStore: localCardStore,
+      locationService: GeolocatorLocationService(),
       permissionService: const MethodChannelPermissionService(),
     );
   } catch (_) {
@@ -62,6 +64,7 @@ Future<void> main() async {
       rarityScoreService: onnxRarityScorer,
       preferencesStore: preferencesStore,
       localCardStore: localCardStore,
+      locationService: GeolocatorLocationService(),
       permissionService: const MethodChannelPermissionService(),
     );
   }

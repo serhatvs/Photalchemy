@@ -39,6 +39,8 @@ class PhotoDecoder {
 
   static const int defaultInputSize = 224;
   static const int maxEncodedBytes = 20 * 1024 * 1024; // 20 MB safety bound
+  static const int maxImageDimension = 4096;
+  static const int maxImagePixels = 12 * 1024 * 1024;
 
   static CapturedPhotoFrame decodeAndSanitize(
     Uint8List encodedBytes, {
@@ -52,7 +54,21 @@ class PhotoDecoder {
       throw const FormatException('Image exceeds 20 MB maximum size');
     }
 
-    final decoded = img.decodeImage(encodedBytes);
+    final decoder = img.findDecoderForData(encodedBytes);
+    final info = decoder?.startDecode(encodedBytes);
+    if (info == null) {
+      throw const FormatException('Unsupported or corrupted image bytes');
+    }
+
+    if (info.width <= 0 ||
+        info.height <= 0 ||
+        info.width > maxImageDimension ||
+        info.height > maxImageDimension ||
+        info.width > maxImagePixels ~/ info.height) {
+      throw const FormatException('Image dimensions exceed the maximum size');
+    }
+
+    final decoded = decoder!.decodeFrame(0);
     if (decoded == null) {
       throw const FormatException('Unsupported or corrupted image bytes');
     }

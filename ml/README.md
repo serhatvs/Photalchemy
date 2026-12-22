@@ -20,3 +20,7 @@ The evaluation uses grouped five-fold splits, at least five training seeds,
 majority and training-fold colorfulness baselines, and paired group-bootstrap
 confidence intervals. Preserve result artifacts under `ml/rarity-evaluation/`;
 do not commit raw datasets, credentials, or private player data.
+
+Training summaries record the pretrained base-weight filename actually loaded.
+Evaluation summaries record that filename for every fold/seed fit, including
+any YOLOv8 fallback when YOLO11 weights cannot be loaded.

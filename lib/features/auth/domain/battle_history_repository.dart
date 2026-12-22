@@ -20,8 +20,20 @@ class BattleHistoryRecord {
       throw ArgumentError.value(userId, 'userId', 'userId must be nonempty');
     }
     RangeError.checkValueInInterval(turnsPlayed, 1, 51, 'turnsPlayed');
-    RangeError.checkValueInInterval(playerFinalHp, 0, 10, 'playerFinalHp');
-    RangeError.checkValueInInterval(enemyFinalHp, 0, 10, 'enemyFinalHp');
+    if (playerFinalHp < 0) {
+      throw RangeError.value(
+        playerFinalHp,
+        'playerFinalHp',
+        'must be non-negative',
+      );
+    }
+    if (enemyFinalHp < 0) {
+      throw RangeError.value(
+        enemyFinalHp,
+        'enemyFinalHp',
+        'must be non-negative',
+      );
+    }
   }
 
   factory BattleHistoryRecord.fromJson(Map<String, dynamic> json) {

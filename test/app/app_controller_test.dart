@@ -11,6 +11,7 @@ import 'package:photalchemy/features/battle/domain/dungeon_mission.dart';
 import 'package:photalchemy/features/battle/domain/enemy_policy.dart';
 import 'package:photalchemy/features/camera/photo_capture_service.dart';
 import 'package:photalchemy/features/cards/data/firestore_card_repository.dart';
+import 'package:photalchemy/features/cards/domain/card_repository.dart';
 import 'package:photalchemy/features/cards/domain/game_card.dart';
 import 'package:photalchemy/features/cards/domain/local_card_store.dart';
 import 'package:photalchemy/features/exploration/domain/rarity_policy.dart';
@@ -62,6 +63,31 @@ class _ControllablePermissionService implements RuntimePermissionService {
   Future<void> openAppSettings() async {
     openedSettingsCount += 1;
   }
+}
+
+class _FailingOnceCardRepository implements CardRepository {
+  _FailingOnceCardRepository(this._inner);
+
+  final CardRepository _inner;
+  bool _failedOnce = false;
+
+  @override
+  Future<List<GameCard>> getCards({required String userId}) =>
+      _inner.getCards(userId: userId);
+
+  @override
+  Future<void> saveCard(
+      {required String userId, required GameCard card}) async {
+    if (!_failedOnce) {
+      _failedOnce = true;
+      throw const CardRepositoryException('Transient network error');
+    }
+    await _inner.saveCard(userId: userId, card: card);
+  }
+
+  @override
+  Future<void> deleteCard({required String userId, required String cardId}) =>
+      _inner.deleteCard(userId: userId, cardId: cardId);
 }
 
 void main() {
@@ -168,6 +194,46 @@ void main() {
 
       expect(controller.collectionErrorMessage, isNotNull);
       expect(controller.isCollectionLoading, isFalse);
+    });
+
+    test('persists final HP above 10 from a later mission without clamping',
+        () async {
+      final auth = MockAuthRepository();
+      final gateway = RuleEnforcingInMemoryFirestoreGateway();
+      final battleRepo = FirestoreBattleHistoryRepository(
+        gateway: gateway,
+        authenticatedUidProvider: () => auth.currentUser?.id,
+      );
+      final controller = AppController(
+        authRepository: auth,
+        battleHistoryRepository: battleRepo,
+        enemyPolicy: _AttackingEnemyPolicy(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.signInWithGoogle();
+      controller.startBattleWithTeam(
+        DungeonMission.all.last,
+        [controller.collection.first],
+      );
+
+      final defensiveAction = LegalEnemyAction(
+        id: 'defend',
+        cardType: CardType.defense,
+        strength: 1,
+        effectDescription: 'Reduce incoming damage',
+      );
+      for (var turn = 0;
+          turn < 12 && !controller.battleState.isGameOver;
+          turn++) {
+        await controller.playBattleTurn(defensiveAction);
+      }
+
+      expect(controller.battleState.isGameOver, isTrue);
+      final battles = await battleRepo.getBattles(userId: controller.userId!);
+      expect(battles, hasLength(1));
+      expect(battles.single.playerFinalHp, 0);
+      expect(battles.single.enemyFinalHp, 18);
     });
 
     test('falls back safely when enemy policy times out during battle turn',
@@ -631,6 +697,50 @@ void main() {
     });
 
     test(
+        'preserves failed guest cards in local store when migration upload fails',
+        () async {
+      final localCardStore = InMemoryLocalCardStore();
+      final controller1 = AppController(localCardStore: localCardStore);
+      addTearDown(controller1.dispose);
+
+      await controller1.initializeSession();
+      await controller1.captureAndTransmute();
+      final firstGuestCardId = controller1.collection.first.id;
+      await controller1.captureAndTransmute();
+      expect(controller1.collection, hasLength(3));
+
+      final auth = MockAuthRepository();
+      final gateway = RuleEnforcingInMemoryFirestoreGateway();
+      final innerRepo = FirestoreCardRepository(
+        gateway: gateway,
+        authenticatedUidProvider: () => auth.currentUser?.id,
+      );
+      final failingOnceRepo = _FailingOnceCardRepository(innerRepo);
+      final profileRepo = FirestoreProfileRepository(
+        gateway: gateway,
+        authenticatedUidProvider: () => auth.currentUser?.id,
+      );
+      final controller2 = AppController(
+        authRepository: auth,
+        cardRepository: failingOnceRepo,
+        profileRepository: profileRepo,
+        localCardStore: localCardStore,
+      );
+      addTearDown(controller2.dispose);
+
+      await controller2.initializeSession();
+      await controller2.signInWithGoogle();
+
+      expect(
+        await innerRepo.getCards(userId: controller2.userId!),
+        hasLength(1),
+      );
+      final remainingLocalCards = await localCardStore.loadCards();
+      expect(remainingLocalCards, hasLength(1));
+      expect(remainingLocalCards.single.id, firstGuestCardId);
+    });
+
+    test(
         '3-stage battle flow tracks stage, team actions, and rarities from selected deck cards',
         () async {
       final controller = AppController();
@@ -834,11 +944,26 @@ void main() {
       expect(controller.enemyTeamCombatants[firstEnemyId]?.hp, 0);
       expect(controller.activeEnemyCardIndex, 1);
       expect(controller.activeEnemyCard.id, enemyTeam[1].id);
+      expect(controller.battleState.enemy.hp, mission.enemyMaxHp);
       expect(
         controller.enemyTeamCombatants[enemyTeam[1].id]?.hp,
         mission.enemyMaxHp,
       );
       expect(controller.battleState.isGameOver, isFalse);
+
+      await controller.playBattleTurn(
+        LegalEnemyAction(
+          id: 'player-hit-3',
+          cardType: CardType.attack,
+          strength: 3,
+          effectDescription: 'Deal 3 damage',
+        ),
+      );
+      expect(controller.battleState.enemy.hp, mission.enemyMaxHp - 3);
+      expect(
+        controller.enemyTeamCombatants[enemyTeam[1].id]?.hp,
+        mission.enemyMaxHp - 3,
+      );
     });
 
     test('a defeated card can be benched while living teammates keep fighting',
@@ -893,22 +1018,30 @@ void main() {
       expect(controller.battleState.turnNumber, 2);
       expect(controller.activeCardDefendCooldown, 1);
 
-      controller.selectActiveBattleCard(1);
-      await controller.playBattleSkill(controller.activeCardSkills[1]);
+      await controller.playBattleSkill(defend);
       expect(controller.battleState.turnNumber, 2);
+      expect(controller.activeCardDefendCooldown, 1);
+
+      controller.selectActiveBattleCard(1);
+      expect(controller.activeCardDefendCooldown, 0);
+      await controller.playBattleSkill(controller.activeCardSkills[1]);
+      expect(controller.battleState.turnNumber, 3);
+      expect(controller.activeCardDefendCooldown, 1);
+
       controller.selectActiveBattleCard(0);
+      expect(controller.activeCardDefendCooldown, 0);
 
       final attack = controller.activeCardSkills[0];
       await controller.playBattleSkill(attack);
-      expect(controller.battleState.turnNumber, 3);
+      expect(controller.battleState.turnNumber, 4);
       expect(controller.activeCardDefendCooldown, 0);
       expect(controller.activeCardAttackCooldown, 1);
 
       await controller.playBattleSkill(attack);
-      expect(controller.battleState.turnNumber, 3);
+      expect(controller.battleState.turnNumber, 4);
 
       await controller.playBattleSkill(controller.activeCardSkills[1]);
-      expect(controller.battleState.turnNumber, 4);
+      expect(controller.battleState.turnNumber, 5);
       expect(controller.activeCardAttackCooldown, 0);
     });
   });

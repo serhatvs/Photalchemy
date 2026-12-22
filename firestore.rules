@@ -48,12 +48,19 @@ service cloud.firestore {
           'isAnonymous',
           'notificationsEnabled'
         ])
+        && data.keys().hasOnly([
+          'id',
+          'email',
+          'displayName',
+          'isAnonymous',
+          'notificationsEnabled'
+        ])
         && data.id is string
         && data.id == userId
+        && (!('email' in data) || data.email is string)
+        && (!('displayName' in data) || data.displayName is string)
         && data.isAnonymous is bool
-        && data.notificationsEnabled is bool
-        && !('cellCaptureCounts' in data)
-        && !('location' in data);
+        && data.notificationsEnabled is bool;
     }
 
     function isValidBattleOutcome(outcome) {
@@ -80,10 +87,8 @@ service cloud.firestore {
         && data.turnsPlayed <= 51
         && data.playerFinalHp is int
         && data.playerFinalHp >= 0
-        && data.playerFinalHp <= 10
         && data.enemyFinalHp is int
-        && data.enemyFinalHp >= 0
-        && data.enemyFinalHp <= 10;
+        && data.enemyFinalHp >= 0;
     }
 
     // Per-user profile document: strict owner-only access

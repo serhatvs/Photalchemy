@@ -6,6 +6,14 @@ import 'package:photalchemy/core/storage/firestore_gateway.dart';
 /// account identity and notification consent, never location cells, GPS
 /// coordinates, or photos.
 class UserProfile {
+  static const _allowedJsonFields = {
+    'id',
+    'email',
+    'displayName',
+    'isAnonymous',
+    'notificationsEnabled',
+  };
+
   UserProfile({
     required this.id,
     this.email,
@@ -25,10 +33,15 @@ class UserProfile {
     final isAnonymous = json['isAnonymous'];
     final notificationsEnabled = json['notificationsEnabled'];
 
-    if (id is! String ||
+    if (!json.keys.every(_allowedJsonFields.contains) ||
+        id is! String ||
+        (json.containsKey('email') && email is! String) ||
+        (json.containsKey('displayName') && displayName is! String) ||
         isAnonymous is! bool ||
         notificationsEnabled is! bool) {
-      throw const FormatException('Invalid or missing UserProfile fields');
+      throw const FormatException(
+        'Invalid, missing, or unexpected UserProfile fields',
+      );
     }
 
     return UserProfile(
