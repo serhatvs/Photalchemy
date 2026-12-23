@@ -59,7 +59,6 @@ jobs:
           import json, pathlib
           for path in [
               "firebase.json",
-              "training_summary.json",
               "ml/rarity-evaluation/20261222-043201/summary.json",
               "evaluation/live_track_b_results.json",
           ]:
@@ -232,11 +231,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
