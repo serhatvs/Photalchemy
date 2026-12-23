@@ -10,9 +10,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  verify:
-    name: verify
+  governance-and-security:
+    name: Governance, Privacy & Secret Hygiene
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,31 +28,237 @@ jobs:
             test -s "$file" || { echo "::error file=$file::Required document missing or empty"; exit 1; }
           done
 
-      # Flutter commands start working as soon as flutter create initializes pubspec.yaml.
-      # Until then this job checks the repository's documentation structure.
+      - name: Verify Track A & Track B deliverables
+        run: |
+          for file in ml/RARITY_MODEL_CARD.md ml/rarity-evaluation/20261222-043201/summary.json evaluation/TRACK_B_EVALUATION.md evaluation/live_track_b_results.json assets/models/rarity_model.onnx; do
+            test -s "$file" || { echo "::error file=$file::Required deliverable missing or empty"; exit 1; }
+          done
+
+      - name: Block committed credential or keystore files
+        run: |
+          if git ls-files | grep -E '(^|/)(google-services\.json|GoogleService-Info\.plist)$|\.(jks|keystore|p12|pem)$'; then
+            echo "::error::Sensitive credential or keystore file is tracked in Git!"
+            exit 1
+          fi
+
+      - name: Scan tracked files for private keys or API tokens
+        run: |
+          if git grep -nE '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36})'; then
+            echo "::error::Potential secret or private key detected in tracked files!"
+            exit 1
+          fi
+
+      - name: Verify Firestore KVKK & default-deny invariants
+        run: |
+          grep -q "hasOnly" firestore.rules || { echo "::error file=firestore.rules::Missing profile field allowlist (hasOnly)"; exit 1; }
+          grep -q "allow read, write: if false;" firestore.rules || { echo "::error file=firestore.rules::Missing default-deny fallback rule"; exit 1; }
+
+      - name: Validate JSON configuration and evaluation artifacts
+        run: |
+          python3 -c '
+          import json, pathlib
+          for path in [
+              "firebase.json",
+              "training_summary.json",
+              "ml/rarity-evaluation/20261222-043201/summary.json",
+              "evaluation/live_track_b_results.json",
+          ]:
+              with pathlib.Path(path).open(encoding="utf-8") as fh:
+                  json.load(fh)
+              print(f"Valid JSON: {path}")
+          '
+
+  flutter-static-analysis:
+    name: Flutter Format & Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Install Flutter
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.47.8'
+          cache: true
 
       - name: Fetch Flutter packages
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
         run: flutter pub get
 
       - name: Verify Dart formatting
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
         run: dart format --output=none --set-exit-if-changed lib test integration_test
 
       - name: Analyze Flutter sources
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
-        run: flutter analyze
+        run: flutter analyze --fatal-infos
 
-      - name: Run Flutter tests
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
-        run: flutter test
+  flutter-unit-and-coverage:
+    name: Flutter Unit, Widget & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+
+      - name: Fetch Flutter packages
+        run: flutter pub get
+
+      - name: Run Flutter unit & widget tests with coverage
+        run: flutter test --coverage --reporter expanded
+
+      - name: Summarize line coverage
+        run: |
+          python3 -c '
+          import pathlib
+          lcov = pathlib.Path("coverage/lcov.info")
+          if not lcov.is_file():
+              print("No coverage/lcov.info generated.")
+              raise SystemExit(0)
+          found = 0
+          hit = 0
+          for line in lcov.read_text(encoding="utf-8").splitlines():
+              if line.startswith("LF:"):
+                  found += int(line[3:])
+              elif line.startswith("LH:"):
+                  hit += int(line[3:])
+          pct = (hit / found * 100.0) if found else 0.0
+          print(f"### Flutter Line Coverage\n\n- Covered lines: **{hit} / {found} ({pct:.2f}%)**\n")
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 14
+
+  flutter-integration:
+    name: Flutter End-to-End Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+
+      - name: Fetch Flutter packages
+        run: flutter pub get
 
       - name: Run Flutter integration tests
-        if: ${{ hashFiles('pubspec.yaml') != '' }}
         run: flutter test -d flutter-tester integration_test
+
+  android-apk-build:
+    name: Android Debug & Release APK Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch Flutter packages
+        run: flutter pub get
+
+      - name: Build Android Debug APK
+        run: flutter build apk --debug
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: photalchemy-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+
+  python-ml-tests:
+    name: Python ML Pipeline & Provenance Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install headless system libraries for OpenCV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Install Python ML dependencies (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install numpy pandas scikit-learn pillow ultralytics
+
+      - name: Syntax-check Python ML scripts
+        run: python -m py_compile fetch_dataset.py prepare_yolo_data.py train_rarity_model.py evaluate_rarity_model.py test_inference.py test_rarity_evaluation.py
+
+      - name: Run Python unit tests
+        run: python -m unittest discover -s . -p "test_*.py" -v
+
+  firestore-rules-check:
+    name: Firestore Security Rules Compilation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Compile Firestore rules with Firebase Emulator
+        run: npx --yes firebase-tools@latest emulators:exec --only firestore --project demo-photalchemy "echo Firestore rules compiled cleanly"
+
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    needs:
+      - governance-and-security
+      - flutter-static-analysis
+      - flutter-unit-and-coverage
+      - flutter-integration
+      - android-apk-build
+      - python-ml-tests
+      - firestore-rules-check
+    steps:
+      - name: Confirm all CI gates passed
+        run: |
+          echo "All 7 CI suites passed." >> "$GITHUB_STEP_SUMMARY"
+          echo "All comprehensive CI gates succeeded."
