@@ -49,6 +49,23 @@ Verified via `flutter test test/features/battle/` (all runs use deterministic fa
 
 ---
 
-## 4. Live Firebase AI Logic Verification Prerequisite
+## 4. Live Firebase AI Logic Verification & Reproduction
 
-`FirebaseAiToolCallingClient` is wired into live builds in `lib/main.dart` when `Firebase.initializeApp()` succeeds (local `android/app/google-services.json`, excluded from Git). Live Gemini model output is not executed in CI because CI runs headlessly without Firebase project credentials. To capture a live Gemini evaluation run on-device, enable **Firebase AI Logic (Gemini Developer API)** in the Firebase console for project `comp205-lab5-serhat-5e421` and run a battle or integration evaluation against the live `FirebaseAiToolCallingClient`.
+`FirebaseAiToolCallingClient` is wired into live builds in `lib/main.dart` when `Firebase.initializeApp()` succeeds (local `android/app/google-services.json`, excluded from Git), configured with `model: 'gemini-2.5-flash'`, `temperature: 0.0`, `maxOutputTokens: 512`, and `thinkingBudget: 0`. Live Gemini calls are skipped in headless CI and gated behind `--dart-define=RUN_LIVE_TRACK_B_EVAL=true` in `integration_test/live_track_b_eval.dart`.
+
+### Observed Emulator Verification (`Photalchemy_API_35` / `emulator-5554`)
+
+- **Command**:
+  ```bash
+  flutter test -d emulator-5554 --dart-define=RUN_LIVE_TRACK_B_EVAL=true integration_test/live_track_b_eval.dart
+  ```
+- **Observed Result**: `24 / 24` scenarios passed (`passRate: 1.0`, `legalActionRate: 1.0`, `fallbackActivations: 24`, `totalToolCalls: 0`).
+- **Reason for Fallback**: Project `comp205-lab5-serhat-5e421` has `firebasevertexai.googleapis.com` and `generativelanguage.googleapis.com` enabled (`gemini-developer-api: Enabled`), but its Firebase AI Logic GenAI config (`projects/comp205-lab5-serhat-5e421/locations/global/config`) has not yet been provisioned (`HTTP 404: Firebase AI Logic genai config not found` / `error-genai-config-not-found`; `firebase init ailogic` requires interactive app selection in a TTY). This confirmed end-to-end Firebase initialization on Android and `SafeFallbackEnemyPolicy` resilience across all 24 cases.
+
+### Completing Live Gemini 2.5 Flash Provisioning
+
+1. Open [Firebase Console AI Logic](https://console.firebase.google.com/project/comp205-lab5-serhat-5e421/ailogic) (or run `firebase init ailogic --project comp205-lab5-serhat-5e421` in an interactive terminal and select `Photalchemy (Android)`), and accept/provision the Gemini Developer API setup.
+2. Refresh `android/app/google-services.json` locally (never commit it) and re-run:
+   ```bash
+   flutter test -d <android-device-id> --dart-define=RUN_LIVE_TRACK_B_EVAL=true integration_test/live_track_b_eval.dart
+   ```

@@ -9,7 +9,8 @@ class FirebaseAiToolCallingClient implements ToolCallingModelClient {
     FirebaseAI? firebaseAi,
     this.modelName = defaultModelName,
     this.temperature = 0.0,
-    this.maxOutputTokens = 256,
+    this.maxOutputTokens = 512,
+    this.thinkingBudget = 0,
   }) : _firebaseAi = firebaseAi;
 
   static const String defaultModelName = 'gemini-2.5-flash';
@@ -18,6 +19,7 @@ class FirebaseAiToolCallingClient implements ToolCallingModelClient {
   final String modelName;
   final double temperature;
   final int maxOutputTokens;
+  final int thinkingBudget;
 
   /// Converts a provider-agnostic [BattleToolSpec] into a `firebase_ai`
   /// [FunctionDeclaration] with explicit required and optional parameters.
@@ -64,6 +66,7 @@ class FirebaseAiToolCallingClient implements ToolCallingModelClient {
       generationConfig: GenerationConfig(
         temperature: temperature,
         maxOutputTokens: maxOutputTokens,
+        thinkingConfig: ThinkingConfig.withThinkingBudget(thinkingBudget),
       ),
       tools: [Tool.functionDeclarations(declarations)],
       toolConfig: ToolConfig(
