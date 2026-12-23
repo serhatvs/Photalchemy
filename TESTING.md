@@ -33,7 +33,15 @@ To test deployed `firestore.rules` directly against the Firebase Emulator Suite,
 
 ## CI acceptance
 
-`.github/workflows/ci.yml` enforces the `verify` check on pushes and pull requests to `main`, verifying required governance documents, `dart format`, `flutter analyze`, `flutter test`, and `flutter test -d flutter-tester integration_test`.
+`.github/workflows/ci.yml` enforces a multi-job CI pipeline on pushes and pull requests to `main`, gated by the required `verify` status check across seven specialized jobs:
+
+- `governance-and-security`: verifies required governance and AI evaluation deliverables, blocks committed credentials/keystores or leaked API keys, validates JSON artifacts, and checks `firestore.rules` privacy/default-deny invariants.
+- `flutter-static-analysis`: runs `dart format --output=none --set-exit-if-changed lib test integration_test` and `flutter analyze --fatal-infos`.
+- `flutter-unit-and-coverage`: runs `flutter test --coverage --reporter expanded` and uploads `coverage/lcov.info` as a build artifact.
+- `flutter-integration`: runs `flutter test -d flutter-tester integration_test`.
+- `android-apk-build`: builds both `app-debug.apk` and `app-release.apk` (verifying Gradle, R8/ProGuard keep rules, and native plugin packaging) and uploads the release APK artifact.
+- `python-ml-tests`: syntax-checks all ML scripts (`py_compile`) and runs `python -m unittest discover -s . -p "test_*.py" -v`.
+- `firestore-rules-check`: compiles `firestore.rules` offline against the Firebase Firestore Emulator (`firebase-tools emulators:exec`).
 
 **Required for every PR:** relevant local test results or a reason the check cannot yet run, updated tests for changed behavior, review approval and passing CI. New failing tests do not get skipped silently.
 

@@ -82,10 +82,10 @@ Dates follow the COMP205 Fall 2026 syllabus. Tasks are planned, not yet complete
 ### P2 — AI Implementation Progress (25 December 2026)
 
 - [x] Train and evaluate the YOLO rarity classifier (Track A) with grouped validation, five seeds, baselines, group-bootstrap confidence intervals and a model card; see [`ml/rarity-evaluation/20261222-043201/`](ml/rarity-evaluation/20261222-043201/) (Serhat).
-- [ ] Implement the tool-calling enemy agent, its guarded battle tools and a 20+ case evaluation set (Kadir).
-- [ ] Integrate camera capture, card inventory and battle UI with live game state (Ali).
-- [ ] Connect persisted cards, user data and location-aware rarity to backend services (Şükrü).
-- [ ] Run end-to-end integration tests and prepare P2 ADRs (all members).
+- [x] Implement the tool-calling enemy agent, its guarded battle tools and a 20+ case evaluation set; see [`evaluation/TRACK_B_EVALUATION.md`](evaluation/TRACK_B_EVALUATION.md) and [`evaluation/live_track_b_results.json`](evaluation/live_track_b_results.json) (Kadir / Track B).
+- [x] Integrate camera capture, card inventory and battle UI with live game state (Ali).
+- [x] Connect persisted cards, user data and location-aware rarity to backend services (local-only KVKK coarse location policy, Cloud Firestore cards/profiles/battle history; live FCM SDK push adapter deferred to P3) (Şükrü).
+- [x] Run end-to-end integration tests and prepare P2 ADRs (all members).
 
 ### P3 — Code Freeze (3 January 2027, 23:59)
 

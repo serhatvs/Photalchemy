@@ -38,6 +38,17 @@ void main() {
       expect(ids.length, 20);
     });
 
+    test('PredefinedScenarios.trackBAll extends suite to 24 unique scenarios',
+        () {
+      final scenarios = PredefinedScenarios.trackBAll;
+      expect(scenarios.length, 24);
+      expect(scenarios.map((s) => s.id).toSet().length, 24);
+      expect(
+        scenarios.where((s) => s.category == ScenarioCategory.adversarial),
+        hasLength(3),
+      );
+    });
+
     test('BattleScenario single-case evaluation boundaries', () {
       final observation = EnemyObservation(
         enemyHp: 10,
