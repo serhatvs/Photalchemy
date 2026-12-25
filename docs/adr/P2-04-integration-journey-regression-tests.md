@@ -1,5 +1,8 @@
 # P2-04: End-to-End Journeys Follow Battle and Scroll Interactions
 
+- **Milestone:** P2 · **Date:** 2026-12-22 · **Author:** Serhat Yavuz (@serhatvs)
+- **Related PR / Commit:** [PR #29 (`1ff8ff2`)](https://github.com/serhatvs/Photalchemy/commit/1ff8ff2)
+
 ## Context
 
 The GitHub Actions integration job failed in both end-to-end journeys. The P1 journey expected `Turn 1` immediately after confirming the team, but the app intentionally presents a starting-character dialog first. The P2 journey attempted to tap the capture action while it was outside the hittable viewport.
