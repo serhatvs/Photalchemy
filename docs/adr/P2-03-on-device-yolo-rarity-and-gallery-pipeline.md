@@ -2,7 +2,7 @@
 - Milestone: P2
 - Date: 2026-12-02
 - Author: Serhat Yavuz (@serhatvs)
-- Related issue / PR: Issue #28
+- Related issue / PR / commit: Issue #28 · [PR #29 (`1ff8ff2`)](https://github.com/serhatvs/Photalchemy/commit/1ff8ff2)
 
 ## Goal and prompt
 Integrate the team's fine-tuned `yolo11n-cls` card-rarity model (`assets/models/rarity_model.onnx`) alongside live camera and gallery photo selection while enforcing two strict invariants:

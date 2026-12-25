@@ -2,7 +2,7 @@
 - Milestone: P2
 - Date: 2026-11-27
 - Author: Şükrü Can Öztürk (@sukrucanozturk98)
-- Related issue / PR / commit: Issue #22
+- Related issue / PR / commit: Issue #22 · [PR #23 (`89d0d78`)](https://github.com/serhatvs/Photalchemy/commit/89d0d78) & KVKK enforcement in [PR #29 (`1ff8ff2`)](https://github.com/serhatvs/Photalchemy/commit/1ff8ff2)
 
 ## Goal and prompt
 Design a runtime location service and UI workflow for Photalchemy that:

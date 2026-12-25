@@ -2,7 +2,7 @@
 - Milestone: P2
 - Date: 2026-11-27
 - Author: Şükrü Can Öztürk (@sukrucanozturk98)
-- Related issue / PR / commit: Issue #24 / PR #23
+- Related issue / PR / commit: Issue #24 · [PR #23 (`89d0d78`)](https://github.com/serhatvs/Photalchemy/commit/89d0d78)
 
 ## Goal and prompt
 Design user progression persistence for dungeon encounters and connect opted-in FCM notifications to real gameplay events:

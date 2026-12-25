@@ -3,6 +3,7 @@
 **Date:** 2026-12-22  
 **Author:** Serhat Yavuz (implementing Track B agent integration)  
 **Milestone:** P2  
+**Related PR / Commit:** Issue #30 · [PR #31 (`36d6039`)](https://github.com/serhatvs/Photalchemy/commit/36d6039)  
 **Tool and model used:** Antigravity CLI + Gemini 2.5 Pro / Neon
 
 ## Context
